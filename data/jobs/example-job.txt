@@ -1,0 +1,16 @@
+Title: Agentic AI Engineer
+Company: Example AI SaaS Company
+Location: Dubai, UAE
+Link: https://example.com/careers/agentic-ai-engineer
+
+Description:
+We are hiring an Agentic AI Engineer to build production AI agents, RAG workflows,
+and LLM-powered SaaS features for enterprise customers.
+
+You will work with Python, FastAPI, LangGraph, LangChain, OpenAI APIs, embeddings,
+pgvector, hybrid search, semantic search, reranking, PostgreSQL, Supabase, Docker,
+GitHub Actions, and observability tools such as Langfuse.
+
+The ideal candidate has 4+ years of software engineering experience and strong
+backend architecture skills. Experience with multi-agent systems, streaming chat,
+SaaS authentication, and cloud deployment is a plus.

@@ -1,0 +1,14 @@
+AI Engineer - Dubai
+
+We are looking for an AI Engineer with 3+ years of experience building production AI applications.
+The ideal candidate has strong Python skills and experience with FastAPI, OpenAI APIs, RAG systems,
+LangChain, vector databases, PostgreSQL, Docker, and cloud deployment.
+
+Responsibilities:
+- Build AI agents and RAG workflows
+- Integrate LLMs into backend services
+- Design APIs for AI-powered products
+- Work with product teams to evaluate model quality
+
+Location: Dubai, UAE
+Work mode: Hybrid

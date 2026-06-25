@@ -1,0 +1,14 @@
+Title: RAG Engineer
+Company: Enterprise Knowledge AI
+Location: Remote UAE
+Platform: Company Careers
+Link: https://careers.enterprise-knowledge-ai.example/rag-engineer
+
+Description:
+Join our AI platform team as a RAG Engineer. You will design retrieval
+pipelines, chunking strategies, embeddings, vector search, reranking, and
+grounded LLM responses for enterprise knowledge products.
+
+The stack includes Python, FastAPI, OpenAI APIs, LangChain, LangGraph,
+PostgreSQL, pgvector, Docker, Kubernetes, CI/CD, and observability.
+Requires 5+ years of software engineering experience.

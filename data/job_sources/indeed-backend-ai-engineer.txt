@@ -1,0 +1,13 @@
+Title: Backend AI Engineer
+Company: Falcon Data Systems
+Location: Abu Dhabi, UAE
+Platform: Indeed
+Link: https://indeed.com/viewjob?jk=falcon-backend-ai-engineer
+
+Description:
+We need a Backend AI Engineer to build APIs and automation services for
+AI-enabled business workflows. The job uses Python, FastAPI, PostgreSQL,
+Docker, REST APIs, OpenAI, semantic search, and embeddings.
+
+Experience with RAG or vector databases is useful, but not mandatory.
+Candidates should have 3+ years of backend engineering experience.

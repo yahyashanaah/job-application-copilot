@@ -1,0 +1,10 @@
+Title: Frontend Developer
+Company: Bright UI Studio
+Location: Dubai, UAE
+Platform: LinkedIn
+Link: https://linkedin.com/jobs/view/bright-ui-frontend-developer
+
+Description:
+We are looking for a Frontend Developer to build marketing pages, dashboards,
+and reusable UI components using React, Next.js, TypeScript, Tailwind CSS,
+and design systems. This is a design-focused frontend product role.

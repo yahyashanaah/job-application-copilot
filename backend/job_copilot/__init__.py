@@ -1,0 +1,2 @@
+"""Job Application Copilot package."""
+

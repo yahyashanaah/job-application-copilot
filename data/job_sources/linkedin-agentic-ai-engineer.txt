@@ -1,0 +1,16 @@
+Title: Agentic AI Engineer
+Company: Gulf AI Labs
+Location: Dubai, UAE
+Platform: LinkedIn
+Link: https://linkedin.com/jobs/view/gulf-ai-labs-agentic-ai-engineer
+
+Description:
+Gulf AI Labs is hiring an Agentic AI Engineer to build production AI agents,
+RAG workflows, and LLM-powered backend services for enterprise users.
+
+You will work with Python, FastAPI, LangGraph, LangChain, OpenAI APIs,
+embeddings, pgvector, hybrid search, semantic search, reranking, PostgreSQL,
+Supabase, Docker, GitHub Actions, and Langfuse.
+
+The role requires 4+ years of software engineering experience and strong
+backend architecture skills.

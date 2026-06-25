@@ -1,0 +1,100 @@
+{
+  "name": "Yahya Shanaah",
+  "summary": "Full-Stack AI Engineer with 5+ years of experience building production-grade AI systems, RAG platforms, agentic AI workflows, and scalable SaaS applications. Strong in Python, FastAPI, .NET, Next.js, cloud infrastructure, and end-to-end product engineering.",
+  "target_roles": [
+    "AI Engineer",
+    "Agentic AI Engineer",
+    "RAG Engineer",
+    "Backend AI Engineer"
+  ],
+  "locations": [
+    "Abu Dhabi",
+    "Dubai",
+    "UAE",
+    "Remote UAE"
+  ],
+  "years_experience": 5,
+  "skill_groups": {
+    "AI Engineering": [
+      "RAG",
+      "GenAI",
+      "Agentic AI",
+      "AI Agents",
+      "Multi-Agent Systems",
+      "LangChain",
+      "LangGraph",
+      "OpenAI APIs",
+      "Embeddings",
+      "pgvector",
+      "Hybrid Search",
+      "Semantic Search",
+      "Reranking",
+      "LLM Evaluation",
+      "Langfuse",
+      "Fine-tuning",
+      "LoRA",
+      "QLoRA",
+      "HuggingFace",
+      "MCP"
+    ],
+    "Backend": [
+      "Python",
+      "FastAPI",
+      "ASP.NET Core",
+      ".NET",
+      "C#",
+      "Django",
+      "Node.js",
+      "Microservices",
+      "Clean Architecture",
+      "REST APIs",
+      "JWT",
+      "OAuth2"
+    ],
+    "Frontend": [
+      "Next.js",
+      "React",
+      "Angular",
+      "TypeScript",
+      "Tailwind CSS"
+    ],
+    "Databases": [
+      "PostgreSQL",
+      "SQL Server",
+      "MongoDB",
+      "Redis",
+      "Supabase"
+    ],
+    "DevOps": [
+      "Azure",
+      "Docker",
+      "Kubernetes",
+      "GitHub Actions",
+      "CI/CD",
+      "Linux"
+    ],
+    "ML/Data": [
+      "Scikit-learn",
+      "Pandas",
+      "NumPy",
+      "Predictive Modeling",
+      "PyTorch"
+    ],
+    "Languages": [
+      "Arabic",
+      "English",
+      "Turkish"
+    ]
+  },
+  "salary_expected": "AED 13,000/month",
+  "notice_period": "1 week",
+  "visa_status": "Visit visa",
+  "education": [
+    {
+      "degree": "BSc in Software Engineering",
+      "institution": "Jadara University",
+      "location": "Irbid, Jordan",
+      "years": "2018-2021"
+    }
+  ]
+}

@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Job Application Copilot</title>
+    <style>
+      :root {
+        --bg: #eef2ef;
+        --panel: #ffffff;
+        --ink: #18211f;
+        --muted: #66716d;
+        --line: #dce3de;
+        --nav: #17201e;
+        --nav-soft: #23312e;
+        --teal: #0f766e;
+        --teal-soft: #d9f4ef;
+        --gold: #9a6a11;
+        --gold-soft: #fff1c8;
+        --blue: #355c9f;
+        --blue-soft: #e3ebff;
+        --green: #247a3d;
+        --green-soft: #e1f4e6;
+        --red: #b33a3a;
+        --red-soft: #ffe1df;
+        --shadow: 0 18px 48px rgba(24, 33, 31, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button,
+      input,
+      a {
+        font: inherit;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 264px minmax(0, 1fr);
+        min-height: 100vh;
+      }
+
+      .sidebar {
+        background: var(--nav);
+        color: white;
+        padding: 22px;
+      }
+
+      .brand {
+        align-items: center;
+        display: flex;
+        gap: 12px;
+        margin-bottom: 28px;
+      }
+
+      .brand-mark {
+        align-items: center;
+        background: #44c7b8;
+        border-radius: 8px;
+        color: #0f1b19;
+        display: flex;
+        font-weight: 900;
+        height: 42px;
+        justify-content: center;
+        width: 42px;
+      }
+
+      .brand strong,
+      .brand span {
+        display: block;
+      }
+
+      .brand span {
+        color: #bdd0cb;
+        font-size: 13px;
+        margin-top: 2px;
+      }
+
+      .nav {
+        display: grid;
+        gap: 8px;
+      }
+
+      .nav a {
+        align-items: center;
+        border-radius: 8px;
+        color: #c7d6d2;
+        display: flex;
+        gap: 10px;
+        min-height: 42px;
+        padding: 10px 12px;
+        text-decoration: none;
+      }
+
+      .nav a.active,
+      .nav a:hover {
+        background: var(--nav-soft);
+        color: white;
+      }
+
+      .main {
+        min-width: 0;
+        padding: 24px;
+      }
+
+      .topbar,
+      .metrics,
+      .discover,
+      .workspace {
+        margin-left: auto;
+        margin-right: auto;
+        max-width: 1480px;
+      }
+
+      .topbar {
+        align-items: center;
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 18px;
+      }
+
+      .eyebrow {
+        color: var(--teal);
+        font-size: 12px;
+        font-weight: 800;
+        letter-spacing: 0;
+        margin: 0 0 6px;
+        text-transform: uppercase;
+      }
+
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+
+      h1 {
+        font-size: 34px;
+        line-height: 1.15;
+      }
+
+      h2 {
+        font-size: 20px;
+        line-height: 1.2;
+      }
+
+      .icon-button {
+        align-items: center;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+        display: inline-flex;
+        height: 42px;
+        justify-content: center;
+        width: 42px;
+      }
+
+      .metrics {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin-bottom: 18px;
+      }
+
+      .metric,
+      .discover,
+      .list-pane,
+      .detail-pane {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        box-shadow: var(--shadow);
+      }
+
+      .metric {
+        align-items: center;
+        display: grid;
+        gap: 8px;
+        grid-template-columns: auto 1fr auto;
+        min-height: 62px;
+        padding: 16px;
+      }
+
+      .metric .icon {
+        color: var(--teal);
+      }
+
+      .metric span {
+        color: var(--muted);
+      }
+
+      .metric strong {
+        font-size: 24px;
+      }
+
+      .discover {
+        display: grid;
+        gap: 16px;
+        margin-bottom: 18px;
+        padding: 18px;
+      }
+
+      .discover-controls {
+        align-items: end;
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(200px, 1fr) minmax(170px, 0.7fr) minmax(190px, 0.65fr) minmax(190px, 0.65fr) auto;
+      }
+
+      label.field {
+        display: grid;
+        gap: 6px;
+      }
+
+      label.field span {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      input[type="text"],
+      select {
+        background: #fbfcfa;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        min-height: 42px;
+        padding: 9px 11px;
+      }
+
+      .primary {
+        align-items: center;
+        background: var(--teal);
+        border: 1px solid var(--teal);
+        border-radius: 8px;
+        color: white;
+        cursor: pointer;
+        display: inline-flex;
+        font-weight: 900;
+        gap: 8px;
+        min-height: 42px;
+        padding: 9px 14px;
+        white-space: nowrap;
+      }
+
+      .primary:disabled {
+        cursor: default;
+        opacity: 0.65;
+      }
+
+      .warnings {
+        display: grid;
+        gap: 8px;
+      }
+
+      .warning {
+        background: var(--gold-soft);
+        border: 1px solid #e9c56b;
+        border-radius: 8px;
+        color: var(--gold);
+        padding: 10px 12px;
+      }
+
+      .workspace {
+        display: grid;
+        gap: 18px;
+        grid-template-columns: minmax(460px, 0.95fr) minmax(520px, 1.05fr);
+      }
+
+      .list-pane,
+      .detail-pane {
+        min-height: 720px;
+        padding: 18px;
+      }
+
+      .pane-head,
+      .details-head {
+        align-items: flex-start;
+        display: flex;
+        gap: 16px;
+        justify-content: space-between;
+      }
+
+      .pane-head {
+        margin-bottom: 16px;
+      }
+
+      .tabs,
+      .actions,
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .tabs {
+        margin-bottom: 16px;
+      }
+
+      .tab {
+        align-items: center;
+        background: #f4f6f2;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--muted);
+        cursor: pointer;
+        display: inline-flex;
+        gap: 8px;
+        min-height: 34px;
+        padding: 7px 10px;
+      }
+
+      .tab.active {
+        background: var(--teal-soft);
+        border-color: #92d8cf;
+        color: var(--ink);
+      }
+
+      .tab span {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--ink);
+        min-width: 24px;
+        padding: 1px 7px;
+      }
+
+      .top-matches,
+      .job-list {
+        display: grid;
+        gap: 8px;
+      }
+
+      .top-matches {
+        margin-bottom: 16px;
+      }
+
+      .top-match {
+        align-items: center;
+        background: #fbf6e8;
+        border: 1px solid #eadfbd;
+        border-radius: 8px;
+        color: var(--ink);
+        cursor: pointer;
+        display: grid;
+        gap: 10px;
+        grid-template-columns: 1fr auto;
+        min-height: 42px;
+        padding: 10px 12px;
+        text-align: left;
+      }
+
+      .top-match strong {
+        color: var(--teal);
+      }
+
+      .job-row {
+        align-items: center;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        color: var(--ink);
+        cursor: pointer;
+        display: grid;
+        gap: 12px;
+        grid-template-columns: 50px minmax(0, 1fr) auto;
+        min-height: 74px;
+        padding: 10px;
+        text-align: left;
+      }
+
+      .job-row.active {
+        border-color: #8fcfc7;
+        box-shadow: inset 3px 0 0 var(--teal);
+      }
+
+      .score {
+        align-items: center;
+        background: var(--teal-soft);
+        border-radius: 8px;
+        color: var(--teal);
+        display: flex;
+        font-weight: 900;
+        height: 50px;
+        justify-content: center;
+      }
+
+      .job-summary {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
+      }
+
+      .job-summary strong,
+      .job-summary span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .muted,
+      .job-summary span,
+      .details-head p,
+      .detail-meta span,
+      .skill-group span,
+      .section p {
+        color: var(--muted);
+      }
+
+      .badge {
+        align-items: center;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        display: inline-flex;
+        font-size: 12px;
+        font-weight: 800;
+        gap: 5px;
+        min-height: 26px;
+        padding: 4px 9px;
+        white-space: nowrap;
+      }
+
+      .shortlisted {
+        background: var(--gold-soft);
+        border-color: #e9c56b;
+        color: var(--gold);
+      }
+
+      .needs_review {
+        background: var(--blue-soft);
+        border-color: #aebfed;
+        color: var(--blue);
+      }
+
+      .applied {
+        background: var(--green-soft);
+        border-color: #a5d6b4;
+        color: var(--green);
+      }
+
+      .skipped {
+        background: var(--red-soft);
+        border-color: #efb5b0;
+        color: var(--red);
+      }
+
+      .detail-meta {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+
+      .details-head h2 {
+        font-size: 28px;
+        margin-bottom: 8px;
+      }
+
+      .large-score {
+        align-items: baseline;
+        background: var(--teal-soft);
+        border: 1px solid #a6d8d1;
+        border-radius: 8px;
+        color: var(--teal);
+        display: flex;
+        gap: 2px;
+        padding: 12px 14px;
+      }
+
+      .large-score strong {
+        font-size: 34px;
+        line-height: 1;
+      }
+
+      .actions {
+        margin: 22px 0 14px;
+      }
+
+      .action,
+      .job-link {
+        align-items: center;
+        border-radius: 8px;
+        display: inline-flex;
+        gap: 7px;
+        min-height: 38px;
+        padding: 8px 11px;
+        text-decoration: none;
+      }
+
+      .action {
+        background: white;
+        border: 1px solid var(--line);
+        color: var(--ink);
+        cursor: pointer;
+      }
+
+      .action.active {
+        background: var(--teal-soft);
+        border-color: #8fcfc7;
+      }
+
+      .job-link {
+        background: #f4f6f2;
+        border: 1px solid var(--line);
+        color: var(--ink);
+      }
+
+      .section {
+        background: #fbfcfa;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        margin-top: 16px;
+        padding: 16px;
+      }
+
+      .section h3 {
+        font-size: 14px;
+        margin: 0 0 10px;
+      }
+
+      .detail-grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: 0.95fr 1.05fr;
+      }
+
+      .group-list {
+        display: grid;
+        gap: 10px;
+      }
+
+      .skill-group {
+        display: grid;
+        gap: 4px;
+      }
+
+      .chip {
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 800;
+        padding: 6px 9px;
+      }
+
+      .positive {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+
+      .missing {
+        background: var(--gold-soft);
+        color: var(--gold);
+      }
+
+      .empty,
+      .error {
+        border-radius: 8px;
+        padding: 14px;
+      }
+
+      .empty {
+        background: #f4f6f2;
+        color: var(--muted);
+      }
+
+      .error {
+        background: var(--red-soft);
+        border: 1px solid #efb5b0;
+        color: var(--red);
+        margin-bottom: 14px;
+      }
+
+      @media (max-width: 1080px) {
+        .shell,
+        .workspace,
+        .detail-grid,
+        .discover-controls,
+        .metrics {
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar,
+        .list-pane,
+        .detail-pane {
+          min-height: auto;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .main,
+        .sidebar {
+          padding: 14px;
+        }
+
+        .topbar,
+        .details-head {
+          align-items: stretch;
+          flex-direction: column;
+        }
+
+        .job-row {
+          grid-template-columns: 46px minmax(0, 1fr);
+        }
+
+        .job-row .badge {
+          grid-column: 2;
+          width: fit-content;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">J</div>
+          <div>
+            <strong>Job Copilot</strong>
+            <span>AI roles pipeline</span>
+          </div>
+        </div>
+        <nav class="nav">
+          <a class="active" href="#jobs">✓ Review Queue</a>
+          <a href="#top-matches">☆ Top Matches</a>
+          <a href="#discover">⌕ Find Jobs</a>
+        </nav>
+      </aside>
+
+      <section class="main">
+        <section class="topbar">
+          <div>
+            <p class="eyebrow">Human-in-the-loop job review</p>
+            <h1>Review the jobs that matter</h1>
+          </div>
+          <button class="icon-button" id="refresh" title="Refresh">↻</button>
+        </section>
+
+        <section class="metrics">
+          <div class="metric"><span class="icon">▣</span><span>Total</span><strong id="count-all">0</strong></div>
+          <div class="metric"><span class="icon">☆</span><span>Shortlisted</span><strong id="count-shortlisted">0</strong></div>
+          <div class="metric"><span class="icon">◷</span><span>Needs Review</span><strong id="count-review">0</strong></div>
+          <div class="metric"><span class="icon">✓</span><span>Applied</span><strong id="count-applied">0</strong></div>
+        </section>
+
+        <section class="discover" id="discover">
+          <div>
+            <p class="eyebrow">Real job discovery</p>
+            <h2>Find Arab and Gulf region jobs</h2>
+          </div>
+          <div class="discover-controls">
+            <label class="field"><span>Role</span><input id="query" type="text" value="AI Engineer" /></label>
+            <label class="field"><span>Location</span><input id="location" type="text" value="Dubai" /></label>
+            <label class="field">
+              <span>Platform</span>
+              <select id="platform">
+                <option value="all-gulf" selected>All Gulf sources</option>
+                <option value="naukrigulf">NaukriGulf</option>
+                <option value="bayt">Bayt</option>
+                <option value="gulftalent">GulfTalent</option>
+                <option value="tanqeeb">Tanqeeb</option>
+                <option value="wuzzuf">Wuzzuf</option>
+                <option value="forasna">Forasna</option>
+                <option value="akhtaboot">Akhtaboot</option>
+                <option value="indeed">Indeed UAE</option>
+                <option value="company-boards">Company boards</option>
+                <option value="greenhouse">Greenhouse</option>
+                <option value="lever">Lever</option>
+                <option value="ashby">Ashby</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Posted</span>
+              <select id="posted-within">
+                <option value="1">Last 24 hours</option>
+                <option value="3">Last 3 days</option>
+                <option value="7" selected>Last 7 days</option>
+                <option value="14">Last 14 days</option>
+                <option value="30">Last 30 days</option>
+                <option value="">Any time</option>
+              </select>
+            </label>
+            <button class="primary" id="find-jobs">☷ Find Jobs</button>
+          </div>
+          <div class="warnings" id="warnings"></div>
+        </section>
+
+        <section class="workspace" id="jobs">
+          <div class="list-pane">
+            <div class="pane-head">
+              <div>
+                <p class="eyebrow">Review queue</p>
+                <h2>Best jobs first</h2>
+              </div>
+              <span class="muted">Filter</span>
+            </div>
+            <div class="tabs" id="tabs"></div>
+            <div class="top-matches" id="top-matches"></div>
+            <div class="job-list" id="job-list"><p class="empty">Loading jobs...</p></div>
+          </div>
+          <div class="detail-pane" id="details"><p class="empty">Select a job to review details.</p></div>
+        </section>
+      </section>
+    </main>
+
+    <script>
+      const API_BASE = "http://127.0.0.1:8000";
+      const statuses = ["all", "shortlisted", "needs_review", "applied", "skipped"];
+      const statusLabels = {
+        all: "All",
+        shortlisted: "Shortlisted",
+        needs_review: "Needs Review",
+        applied: "Applied",
+        skipped: "Skipped",
+      };
+      let applications = [];
+      let activeStatus = "all";
+      let selectedId = "";
+
+      const $ = (id) => document.getElementById(id);
+      const scoreOf = (app) => app.match?.score ?? 0;
+      const postedAgeOf = (app) => app.job?.posted_age || "Unknown";
+      const gulfSources = ["naukrigulf", "bayt", "gulftalent", "tanqeeb", "wuzzuf", "forasna", "akhtaboot", "indeed"];
+      const companyBoardSources = ["greenhouse", "lever", "ashby"];
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function badge(status) {
+        return `<span class="badge ${status}">${escapeHtml(statusLabels[status] || status)}</span>`;
+      }
+
+      function counts() {
+        return applications.reduce(
+          (acc, app) => {
+            acc.all += 1;
+            acc[app.status] = (acc[app.status] || 0) + 1;
+            return acc;
+          },
+          { all: 0, shortlisted: 0, needs_review: 0, applied: 0, skipped: 0 },
+        );
+      }
+
+      async function loadApplications() {
+        $("job-list").innerHTML = '<p class="empty">Loading jobs...</p>';
+        const response = await fetch(`${API_BASE}/applications`, { cache: "no-store" });
+        applications = await response.json();
+        if (!selectedId && applications.length) selectedId = applications[0].id;
+        render();
+      }
+
+      function render() {
+        const c = counts();
+        $("count-all").textContent = c.all;
+        $("count-shortlisted").textContent = c.shortlisted || 0;
+        $("count-review").textContent = c.needs_review || 0;
+        $("count-applied").textContent = c.applied || 0;
+
+        $("tabs").innerHTML = statuses
+          .map((status) => `<button class="tab ${activeStatus === status ? "active" : ""}" data-status="${status}">${statusLabels[status]} <span>${c[status] || 0}</span></button>`)
+          .join("");
+
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.addEventListener("click", () => {
+            activeStatus = tab.dataset.status;
+            render();
+          });
+        });
+
+        const top = applications
+          .filter((app) => app.status !== "skipped")
+          .slice()
+          .sort((a, b) => scoreOf(b) - scoreOf(a))
+          .slice(0, 5);
+        $("top-matches").innerHTML = top.length
+          ? top.map((app) => `<button class="top-match" data-id="${app.id}"><span>${escapeHtml(app.job?.title || "Untitled role")}</span><strong>${scoreOf(app)}/100</strong></button>`).join("")
+          : '<p class="empty">Run discovery to add top matches.</p>';
+
+        const filtered = activeStatus === "all" ? applications : applications.filter((app) => app.status === activeStatus);
+        $("job-list").innerHTML = filtered.length
+          ? filtered.map((app) => `
+              <button class="job-row ${selectedId === app.id ? "active" : ""}" data-id="${app.id}">
+                <div class="score">${scoreOf(app)}</div>
+                <div class="job-summary">
+                  <strong>${escapeHtml(app.job?.title || "Untitled role")}</strong>
+                  <span>${escapeHtml(app.job?.company || "Unknown company")} · ${escapeHtml(app.job?.location || "Unknown location")} · ${escapeHtml(app.job?.platform || "Other")} · ${escapeHtml(postedAgeOf(app))}</span>
+                </div>
+                ${badge(app.status)}
+              </button>`).join("")
+          : '<p class="empty">No jobs in this status.</p>';
+
+        document.querySelectorAll("[data-id]").forEach((el) => {
+          el.addEventListener("click", () => {
+            selectedId = el.dataset.id;
+            render();
+          });
+        });
+
+        renderDetails();
+      }
+
+      function renderDetails() {
+        const app = applications.find((item) => item.id === selectedId) || applications[0];
+        if (!app) {
+          $("details").innerHTML = '<p class="empty">Select a job to review details.</p>';
+          return;
+        }
+
+        const groups = app.match?.matched_skill_groups || {};
+        const matched = app.match?.matched_skills || [];
+        const missing = app.match?.missing_skills || [];
+        $("details").innerHTML = `
+          <article>
+            <div class="details-head">
+              <div>
+                <div class="detail-meta"><span>${escapeHtml(app.id)}</span>${badge(app.status)}<span>${escapeHtml(app.job?.platform || "Other")}</span><span>${escapeHtml(postedAgeOf(app))}</span></div>
+                <h2>${escapeHtml(app.job?.title || "Untitled role")}</h2>
+                <p>${escapeHtml(app.job?.company || "Unknown company")} · ${escapeHtml(app.job?.location || "Unknown location")}</p>
+              </div>
+              <div class="large-score"><strong>${scoreOf(app)}</strong><span>/100</span></div>
+            </div>
+            <div class="actions">
+              ${["shortlisted", "needs_review", "applied", "skipped"].map((status) => `<button class="action ${app.status === status ? "active" : ""}" data-update="${status}">${statusLabels[status]}</button>`).join("")}
+            </div>
+            ${app.job?.link ? `<a class="job-link" href="${escapeHtml(app.job.link)}" target="_blank" rel="noreferrer">Open job post ↗</a>` : ""}
+            <section class="section"><h3>Reason</h3><p>${escapeHtml(app.match?.reason || "No reason available.")}</p></section>
+            <section class="detail-grid">
+              <div class="section">
+                <h3>Matched Skill Groups</h3>
+                <div class="group-list">
+                  ${Object.entries(groups).length ? Object.entries(groups).map(([group, skills]) => `<div class="skill-group"><strong>${escapeHtml(group)}</strong><span>${escapeHtml(skills.join(", "))}</span></div>`).join("") : "<p>None</p>"}
+                </div>
+              </div>
+              <div class="section">
+                <h3>Skill Check</h3>
+                <div class="chips">
+                  ${matched.slice(0, 14).map((skill) => `<span class="chip positive">${escapeHtml(skill)}</span>`).join("")}
+                  ${missing.map((skill) => `<span class="chip missing">Missing: ${escapeHtml(skill)}</span>`).join("")}
+                </div>
+              </div>
+            </section>
+          </article>`;
+
+        document.querySelectorAll("[data-update]").forEach((button) => {
+          button.addEventListener("click", async () => {
+            await updateStatus(app.id, button.dataset.update);
+          });
+        });
+      }
+
+      async function updateStatus(id, status) {
+        const response = await fetch(`${API_BASE}/applications/${id}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status }),
+        });
+        const updated = await response.json();
+        applications = applications.map((app) => (app.id === id ? updated : app));
+        selectedId = id;
+        render();
+      }
+
+      async function discoverJobs() {
+        const button = $("find-jobs");
+        button.disabled = true;
+        button.textContent = "Finding...";
+        $("warnings").innerHTML = "";
+        const selectedPlatform = $("platform").value;
+        const sources =
+          selectedPlatform === "all-gulf"
+            ? gulfSources
+            : selectedPlatform === "company-boards"
+              ? companyBoardSources
+              : [selectedPlatform];
+        const postedWithinValue = $("posted-within").value;
+        try {
+          const response = await fetch(`${API_BASE}/discover`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              query: $("query").value,
+              location: $("location").value,
+              sources,
+              raw_limit: 50,
+              min_score: 60,
+              save_limit: 10,
+              top: 5,
+              posted_within_days: postedWithinValue ? Number(postedWithinValue) : null,
+            }),
+          });
+          const payload = await response.json();
+          $("warnings").innerHTML = (payload.warnings || [])
+            .map((warning) => {
+              const message = typeof warning === "string" ? warning : `${warning.source}: ${warning.message}`;
+              const url = typeof warning === "string" || !warning.url ? "" : ` <a href="${escapeHtml(warning.url)}" target="_blank" rel="noreferrer">Open source</a>`;
+              return `<div class="warning">${escapeHtml(message)}${url}</div>`;
+            })
+            .join("");
+          if (payload.matches?.[0]?.id) selectedId = payload.matches[0].id;
+          await loadApplications();
+        } catch (error) {
+          $("warnings").innerHTML = `<div class="warning">Could not discover jobs: ${escapeHtml(error.message)}</div>`;
+        } finally {
+          button.disabled = false;
+          button.textContent = "☷ Find Jobs";
+        }
+      }
+
+      $("refresh").addEventListener("click", loadApplications);
+      $("find-jobs").addEventListener("click", discoverJobs);
+      loadApplications().catch((error) => {
+        $("job-list").innerHTML = `<p class="error">Could not load jobs: ${escapeHtml(error.message)}</p>`;
+      });
+    </script>
+  </body>
+</html>
