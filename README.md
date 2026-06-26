@@ -111,21 +111,24 @@ Create/update this local file before using AI structuring:
 backend/.env
 ```
 
-DeepSeek example:
-
-```env
-LLM_PROVIDER=deepseek
-LLM_API_KEY=your-deepseek-api-key
-LLM_BASE_URL=https://api.deepseek.com
-LLM_RESUME_MODEL=deepseek-chat
-```
-
 OpenAI example:
 
 ```env
 LLM_PROVIDER=openai
 LLM_API_KEY=your-openai-api-key
+DEEPSEEK_API_KEY=
+LLM_BASE_URL=
 LLM_RESUME_MODEL=gpt-5.5
+```
+
+DeepSeek alternative:
+
+```env
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=your-deepseek-api-key
+LLM_API_KEY=
+LLM_BASE_URL=https://api.deepseek.com
+LLM_RESUME_MODEL=deepseek-chat
 ```
 
 If `LLM_API_KEY` is missing, the app saves a basic fallback profile from extracted text and shows a warning.

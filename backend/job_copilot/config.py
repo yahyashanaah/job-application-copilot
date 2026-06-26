@@ -26,9 +26,9 @@ def load_env_files() -> None:
 def llm_settings() -> LlmSettings:
     load_env_files()
     provider = _env("LLM_PROVIDER", "OPENAI_PROVIDER", default="openai").lower()
-    api_key = _env("LLM_API_KEY", "OPENAI_API_KEY")
     base_url = _env("LLM_BASE_URL", "OPENAI_BASE_URL")
     resume_model = _env("LLM_RESUME_MODEL", "OPENAI_RESUME_MODEL", default=_default_model(provider))
+    api_key = _api_key_for_provider(provider)
     return LlmSettings(
         provider=provider,
         api_key=api_key,
@@ -59,8 +59,13 @@ def _env(*names: str, default: str | None = None) -> str | None:
     return default
 
 
+def _api_key_for_provider(provider: str) -> str | None:
+    if provider == "deepseek":
+        return _env("DEEPSEEK_API_KEY", "LLM_API_KEY")
+    return _env("LLM_API_KEY", "OPENAI_API_KEY")
+
+
 def _default_model(provider: str) -> str:
     if provider == "deepseek":
         return "deepseek-chat"
     return "gpt-5.5"
-

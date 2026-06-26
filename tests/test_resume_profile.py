@@ -118,15 +118,18 @@ class ProfileStoreAndStructuringTest(unittest.TestCase):
 
     def test_deepseek_with_openai_project_key_returns_warning_not_exception(self):
         previous_llm_key = os.environ.get("LLM_API_KEY")
+        previous_deepseek_key = os.environ.get("DEEPSEEK_API_KEY")
         previous_provider = os.environ.get("LLM_PROVIDER")
         previous_base_url = os.environ.get("LLM_BASE_URL")
         os.environ["LLM_PROVIDER"] = "deepseek"
-        os.environ["LLM_API_KEY"] = "sk-proj-invalid"
+        os.environ["DEEPSEEK_API_KEY"] = "sk-proj-invalid"
+        os.environ.pop("LLM_API_KEY", None)
         os.environ["LLM_BASE_URL"] = "https://api.deepseek.com"
         try:
             structured = structure_resume_with_openai(ExtractedResumeText(text="Jane Candidate", warnings=[]))
         finally:
             _restore_env("LLM_API_KEY", previous_llm_key)
+            _restore_env("DEEPSEEK_API_KEY", previous_deepseek_key)
             _restore_env("LLM_PROVIDER", previous_provider)
             _restore_env("LLM_BASE_URL", previous_base_url)
 

@@ -17,7 +17,7 @@ RESUME_PROFILE_SCHEMA: dict[str, Any] = {
     "properties": {
         "profile": {
             "type": "object",
-            "additionalProperties": True,
+            "additionalProperties": False,
             "properties": {
                 "name": {"type": "string"},
                 "summary": {"type": "string"},
@@ -221,9 +221,9 @@ def _structure_with_chat_completions(text: str, settings: Any) -> dict[str, Any]
 def _llm_config_warning(settings: Any) -> str | None:
     api_key = settings.api_key or ""
     if not api_key or api_key.startswith("replace-with") or api_key == "your-api-key-here":
-        return "LLM_API_KEY is not set."
+        return "LLM_API_KEY is missing or still set to the placeholder value in backend/.env."
     if settings.provider == "deepseek" and api_key.startswith("sk-proj-"):
-        return "LLM_PROVIDER is deepseek, but LLM_API_KEY looks like an OpenAI project key. Use a DeepSeek API key or switch LLM_PROVIDER to openai."
+        return "LLM_PROVIDER is deepseek, but the configured key looks like an OpenAI project key. Put your real DeepSeek key in DEEPSEEK_API_KEY."
     if settings.provider == "deepseek" and not settings.base_url:
         return "LLM_PROVIDER is deepseek, but LLM_BASE_URL is missing."
     return None
@@ -245,12 +245,23 @@ def save_structured_resume_profile(
 def _normalize_structured_payload(payload: dict[str, Any]) -> dict[str, Any]:
     profile = {**_empty_profile(), **dict(payload.get("profile", {}))}
     private_contact = {**_empty_private_contact(), **dict(payload.get("private_contact", {}))}
-    warnings = [str(warning) for warning in payload.get("warnings", [])]
+    warnings = _filter_resume_warnings(payload.get("warnings", []))
     return {
         "profile": profile,
         "private_contact": private_contact,
         "warnings": warnings,
     }
+
+
+def _filter_resume_warnings(warnings: Any) -> list[str]:
+    filtered: list[str] = []
+    for warning in warnings:
+        text = str(warning)
+        normalized = text.lower()
+        if "adress" in normalized and "misspelled" in normalized:
+            continue
+        filtered.append(text)
+    return filtered
 
 
 def _fallback_profile_from_text(text: str) -> dict[str, Any]:
