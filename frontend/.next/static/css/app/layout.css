@@ -89,21 +89,63 @@ a {
   gap: 8px;
 }
 
+.sideSectionTitle {
+  color: #8fb0a8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  margin: 0 0 2px;
+  text-transform: uppercase;
+}
+
 .sideNavItem {
   align-items: center;
+  background: transparent;
+  border: 0;
   border-radius: 8px;
   color: #c7d6d2;
-  display: flex;
+  cursor: pointer;
+  display: grid;
+  grid-gap: 10px;
   gap: 10px;
+  grid-template-columns: auto 1fr auto;
   min-height: 42px;
   padding: 10px 12px;
   text-decoration: none;
+  text-align: left;
 }
 
 .activeSideNav,
 .sideNavItem:hover {
   background: var(--nav-soft);
   color: #ffffff;
+}
+
+.sideNavItem strong {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 12px;
+  min-width: 26px;
+  padding: 2px 7px;
+  text-align: center;
+}
+
+.sidebarAction {
+  align-items: center;
+  background: #44c7b8;
+  border: 0;
+  border-radius: 8px;
+  color: #10201d;
+  cursor: pointer;
+  display: flex;
+  font-weight: 900;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 12px;
+  min-height: 42px;
+  padding: 10px 12px;
 }
 
 .mainArea {
@@ -150,6 +192,20 @@ h3 {
   line-height: 1.2;
 }
 
+.activeProfile {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 8px;
+}
+
+.activeProfile strong {
+  color: var(--ink);
+}
+
+.activeProfile span {
+  margin-left: 10px;
+}
+
 .iconButton {
   align-items: center;
   background: var(--panel);
@@ -183,6 +239,123 @@ h3 {
   margin: 0 auto 18px;
   max-width: 1480px;
   padding: 18px;
+}
+
+.profilePanel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  display: grid;
+  grid-gap: 16px;
+  gap: 16px;
+  margin: 0 auto 18px;
+  max-width: 1480px;
+  padding: 18px;
+}
+
+.profileHeader {
+  align-items: flex-start;
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+}
+
+.profileHeader p:not(.eyebrow) {
+  color: var(--muted);
+  margin-top: 6px;
+}
+
+.uploadButton,
+.saveProfileButton {
+  align-items: center;
+  border-radius: 8px;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 800;
+  gap: 8px;
+  justify-content: center;
+  min-height: 40px;
+  padding: 9px 14px;
+  white-space: nowrap;
+}
+
+.uploadButton {
+  background: var(--teal);
+  border: 1px solid var(--teal);
+  color: #ffffff;
+  position: relative;
+}
+
+.uploadButton input {
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 1px;
+}
+
+.profileGrid {
+  display: grid;
+  grid-gap: 14px;
+  gap: 14px;
+  grid-template-columns: minmax(280px, 0.65fr) minmax(420px, 1.35fr);
+}
+
+.profileSummary,
+.profileEditor {
+  background: #fbfcfa;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.profileSummary {
+  display: grid;
+  grid-gap: 12px;
+  gap: 12px;
+}
+
+.profileSummary h3 {
+  font-size: 20px;
+}
+
+.profileSummary p,
+.profileFacts span {
+  color: var(--muted);
+}
+
+.profileFacts {
+  display: grid;
+  grid-gap: 8px;
+  gap: 8px;
+}
+
+.profileEditor {
+  display: grid;
+  grid-gap: 10px;
+  gap: 10px;
+}
+
+.profileEditor textarea {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--ink);
+  font-family: "Cascadia Code", "Consolas", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  min-height: 280px;
+  padding: 12px;
+  resize: vertical;
+  width: 100%;
+}
+
+.saveProfileButton {
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--teal);
+  justify-self: end;
 }
 
 .discoverControls {
@@ -732,6 +905,7 @@ h3 {
   .workspace,
   .detailGrid,
   .discoverControls,
+  .profileGrid,
   .metrics {
     grid-template-columns: 1fr;
   }
@@ -749,6 +923,7 @@ h3 {
   }
 
   .topbar,
+  .profileHeader,
   .detailsHeader {
     align-items: stretch;
     flex-direction: column;

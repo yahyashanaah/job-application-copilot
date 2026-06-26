@@ -2,7 +2,7 @@
 
 ## Goal
 
-This project is a human-in-the-loop job application copilot. It discovers jobs, scores them against Yahya's profile, saves useful matches, and lets Yahya review and manually update statuses.
+This project is a human-in-the-loop job application copilot. It builds a profile from an uploaded resume, discovers jobs, scores them against the active profile, saves useful matches, and lets Yahya review and manually update statuses.
 
 It must not auto-apply or mark jobs as `applied` automatically.
 
@@ -53,8 +53,11 @@ backend/job_copilot/
   infrastructure/
     storage/
       application_store.py
+      profile_store.py
     sources/
       discovery_sources.py
+    resume/
+      resume_extractor.py
     browser/
       browser_discovery.py
 
@@ -94,6 +97,7 @@ Job discovery:
 Frontend Find Jobs form
   -> POST /discover
   -> discover use case
+  -> active profile loaded from SQLite, fallback JSON seed if missing
   -> source adapters fetch public jobs
   -> freshness filter
   -> matcher scores jobs against profile
@@ -111,6 +115,19 @@ Frontend status button
   -> frontend updates selected job
 ```
 
+Resume profile ingestion:
+
+```text
+Frontend profile upload
+  -> POST /profile/resume
+  -> temp file written
+  -> PDF/DOCX/OCR text extraction
+  -> OpenAI Structured Outputs profile extraction
+  -> public profile saved in SQLite
+  -> private contact fields saved separately
+  -> temp upload deleted
+```
+
 CLI matching:
 
 ```text
@@ -126,6 +143,9 @@ The frontend should use these backend endpoints only:
 
 ```text
 GET /health
+GET /profile
+PATCH /profile
+POST /profile/resume
 GET /applications
 GET /applications?status=shortlisted
 PATCH /applications/{id}/status
@@ -158,6 +178,7 @@ Rules:
 
 - `data/private/contact.yahya.json` is private and should not be printed by CLI, API, or UI.
 - `applications.db` is the review queue and source of truth for dashboard rows.
+- `candidate_profiles` in `applications.db` stores the active public profile and private contact JSON separately.
 - `applications.json` is legacy data that can be migrated into SQLite automatically.
 - Future Supabase/PostgreSQL migration should keep the same application shape and replace only the storage adapter.
 

@@ -5,17 +5,20 @@ import {
   CheckCircle2,
   Clock3,
   ExternalLink,
+  FileText,
   Filter,
   ListChecks,
   RefreshCw,
+  Save,
   Search,
   SlidersHorizontal,
   Star,
   Trash2,
+  Upload,
   XCircle,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Status = "shortlisted" | "needs_review" | "applied" | "skipped";
 type TabStatus = "all" | Status;
@@ -58,6 +61,15 @@ type SourceWarning = string | { source?: string; message?: string; url?: string 
 type DiscoveryResponse = {
   matches: Application[];
   warnings: SourceWarning[];
+};
+
+type ProfileResponse = {
+  profile: Record<string, unknown>;
+  source_filename?: string | null;
+  updated_at?: string | null;
+  fallback?: boolean;
+  profile_required?: boolean;
+  warnings?: string[];
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -121,7 +133,14 @@ const postedOptions: Array<{ label: string; value: string }> = [
 ];
 
 export default function JobsReviewDashboard() {
+  const profileRef = useRef<HTMLElement | null>(null);
+  const discoverRef = useRef<HTMLElement | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [profileJson, setProfileJson] = useState("");
+  const [profileWarnings, setProfileWarnings] = useState<string[]>([]);
+  const [isUploadingProfile, setIsUploadingProfile] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [activeTab, setActiveTab] = useState<TabStatus>("all");
   const [selectedId, setSelectedId] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
@@ -151,8 +170,24 @@ export default function JobsReviewDashboard() {
     }
   }
 
+  async function loadProfile() {
+    try {
+      const response = await fetch(`${API_BASE}/profile`, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error("Could not load profile.");
+      }
+      const payload = (await response.json()) as ProfileResponse;
+      setProfile(payload);
+      setProfileJson(JSON.stringify(payload.profile, null, 2));
+      setProfileWarnings(payload.warnings ?? []);
+    } catch (profileError) {
+      setError(profileError instanceof Error ? profileError.message : "Could not load profile.");
+    }
+  }
+
   useEffect(() => {
     loadApplications();
+    loadProfile();
   }, []);
 
   const counts = useMemo(() => {
@@ -224,6 +259,78 @@ export default function JobsReviewDashboard() {
     }
   }
 
+  function showStatus(status: TabStatus) {
+    setActiveTab(status);
+    const nextApplication =
+      status === "all"
+        ? applications[0]
+        : applications.find((application) => application.status === status);
+    setSelectedId(nextApplication?.id || "");
+  }
+
+  function showBestMatch() {
+    setActiveTab("all");
+    setSelectedId(topMatches[0]?.id || applications[0]?.id || "");
+  }
+
+  function jumpToProfile() {
+    profileRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function jumpToDiscovery() {
+    discoverRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function uploadResume(file: File | null) {
+    if (!file) return;
+    setError("");
+    setProfileWarnings([]);
+    setIsUploadingProfile(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`${API_BASE}/profile/resume`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) {
+        throw new Error("Could not upload resume.");
+      }
+      const payload = (await response.json()) as ProfileResponse;
+      setProfile(payload);
+      setProfileJson(JSON.stringify(payload.profile, null, 2));
+      setProfileWarnings(payload.warnings ?? []);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Could not upload resume.");
+    } finally {
+      setIsUploadingProfile(false);
+    }
+  }
+
+  async function saveProfile() {
+    setError("");
+    setIsSavingProfile(true);
+    try {
+      const parsedProfile = JSON.parse(profileJson) as Record<string, unknown>;
+      const response = await fetch(`${API_BASE}/profile`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ profile: parsedProfile }),
+      });
+      if (!response.ok) {
+        throw new Error("Could not save profile.");
+      }
+      const payload = (await response.json()) as ProfileResponse;
+      setProfile(payload);
+      setProfileJson(JSON.stringify(payload.profile, null, 2));
+      setProfileWarnings([]);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Could not save profile.");
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
+
   function toggleSource(source: SourceKey) {
     setSelectedSources((current) => {
       if (current.includes(source)) {
@@ -286,19 +393,49 @@ export default function JobsReviewDashboard() {
             <span>AI roles pipeline</span>
           </div>
         </div>
-        <nav className="sideNav" aria-label="Review sections">
-          <a className="sideNavItem activeSideNav" href="#jobs">
+        <nav className="sideNav" aria-label="Review controls">
+          <p className="sideSectionTitle">Review views</p>
+          <button
+            className={activeTab === "all" ? "sideNavItem activeSideNav" : "sideNavItem"}
+            onClick={() => showStatus("all")}
+            type="button"
+          >
             <ListChecks size={18} />
-            Review Queue
-          </a>
-          <a className="sideNavItem" href="#top-matches">
+            <span>All jobs</span>
+            <strong>{counts.all}</strong>
+          </button>
+          <button
+            className={activeTab === "shortlisted" ? "sideNavItem activeSideNav" : "sideNavItem"}
+            onClick={() => showStatus("shortlisted")}
+            type="button"
+          >
             <Star size={18} />
-            Top Matches
-          </a>
-          <a className="sideNavItem" href="#discover">
+            <span>Shortlisted</span>
+            <strong>{counts.shortlisted}</strong>
+          </button>
+          <button
+            className={activeTab === "needs_review" ? "sideNavItem activeSideNav" : "sideNavItem"}
+            onClick={() => showStatus("needs_review")}
+            type="button"
+          >
+            <Clock3 size={18} />
+            <span>Needs review</span>
+            <strong>{counts.needs_review}</strong>
+          </button>
+          <button className="sideNavItem" onClick={showBestMatch} type="button">
+            <Star size={18} />
+            <span>Best matches</span>
+            <strong>{topMatches.length}</strong>
+          </button>
+          <button className="sideNavItem" onClick={jumpToProfile} type="button">
+            <FileText size={18} />
+            <span>Profile</span>
+            <strong>{profile?.profile?.name ? "1" : "0"}</strong>
+          </button>
+          <button className="sidebarAction" onClick={jumpToDiscovery} type="button">
             <Search size={18} />
-            Find Jobs
-          </a>
+            Find new jobs
+          </button>
         </nav>
       </aside>
 
@@ -307,6 +444,10 @@ export default function JobsReviewDashboard() {
           <div>
             <p className="eyebrow">Human-in-the-loop job review</p>
             <h1>Review the jobs that matter</h1>
+            <p className="activeProfile">
+              Active profile: <strong>{profileMissing(profile) ? "Upload resume to start" : profileName(profile)}</strong>
+              {profile?.updated_at ? <span>Updated {formatDate(profile.updated_at)}</span> : null}
+            </p>
           </div>
           <button className="iconButton" onClick={loadApplications} aria-label="Refresh jobs">
             <RefreshCw size={18} />
@@ -320,7 +461,69 @@ export default function JobsReviewDashboard() {
           <Metric label="Applied" value={counts.applied} icon={CheckCircle2} />
         </section>
 
-        <section className="discoverPanel" id="discover" aria-label="Find real jobs">
+        <section className="profilePanel" id="profile" ref={profileRef} aria-label="Candidate profile">
+          <div className="profileHeader">
+            <div>
+              <p className="eyebrow">Candidate profile</p>
+              <h2>Resume-powered matching profile</h2>
+              <p>Upload a resume, review the extracted profile, and save corrections before finding jobs.</p>
+            </div>
+            <label className="uploadButton">
+              <Upload size={17} />
+              {isUploadingProfile ? "Extracting..." : "Upload Resume"}
+              <input
+                accept=".pdf,.docx,.doc,.png,.jpg,.jpeg"
+                disabled={isUploadingProfile}
+                onChange={(event) => uploadResume(event.target.files?.[0] ?? null)}
+                type="file"
+              />
+            </label>
+          </div>
+          {profileWarnings.length ? (
+            <div className="warningList">
+              {profileWarnings.map((warning) => (
+                <div className="warningItem" key={warning}>
+                  {warning}
+                </div>
+              ))}
+            </div>
+          ) : null}
+          <div className="profileGrid">
+            <div className="profileSummary">
+              <h3>{profileMissing(profile) ? "No uploaded profile yet" : profileName(profile)}</h3>
+              <p>
+                {profileMissing(profile)
+                  ? "Upload a resume to create a fresh matching profile for this user."
+                  : String(profile?.profile?.summary ?? "No profile summary yet.")}
+              </p>
+              <div className="chips">
+                {(profileMissing(profile) ? [] : profileList(profile, "target_roles")).map((role) => (
+                  <span className="chip positiveChip" key={role}>
+                    {role}
+                  </span>
+                ))}
+              </div>
+              <div className="profileFacts">
+                <span>{profileMissing(profile) ? "No locations yet" : profileList(profile, "locations").join(", ") || "No locations"}</span>
+                <span>{profileMissing(profile) ? "No experience extracted yet" : `${String(profile?.profile?.years_experience ?? 0)} years experience`}</span>
+                <span>{profileMissing(profile) ? "Waiting for resume upload" : profile?.source_filename || "Uploaded profile"}</span>
+              </div>
+            </div>
+            <div className="profileEditor">
+              <textarea
+                aria-label="Editable candidate profile JSON"
+                value={profileJson}
+                onChange={(event) => setProfileJson(event.target.value)}
+              />
+              <button className="saveProfileButton" disabled={isSavingProfile} onClick={saveProfile} type="button">
+                <Save size={16} />
+                {isSavingProfile ? "Saving..." : "Save Profile"}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="discoverPanel" id="discover" ref={discoverRef} aria-label="Find real jobs">
           <div>
             <p className="eyebrow">Real job discovery</p>
             <h2>Find Arab and Gulf region jobs</h2>
@@ -669,4 +872,26 @@ function warningText(warning: SourceWarning) {
   if (typeof warning === "string") return warning;
   if (warning.source && warning.message) return `${warning.source}: ${warning.message}`;
   return warning.message || "Source warning";
+}
+
+function profileName(profile: ProfileResponse | null) {
+  return String(profile?.profile?.name || "No active profile");
+}
+
+function profileMissing(profile: ProfileResponse | null) {
+  return Boolean(profile?.fallback || profile?.profile_required || !profile?.profile?.name);
+}
+
+function profileList(profile: ProfileResponse | null, key: string) {
+  const value = profile?.profile?.[key];
+  return Array.isArray(value) ? value.map(String) : [];
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
 }

@@ -25,6 +25,7 @@ The goal is not full auto-apply. The professional workflow is:
 - FastAPI application tracker API
 - Next.js jobs review dashboard
 - Local SQLite application database
+- Resume upload profile engine using OpenAI structured extraction
 
 ## Quick Start
 
@@ -74,6 +75,62 @@ Update a saved application status:
 python -m backend.job_copilot.applications update APP-0001 --status applied
 python -m backend.job_copilot.applications update APP-0001 --status skipped
 ```
+
+## Profile Upload
+
+The dashboard can upload a resume and update the active matching profile.
+
+Supported files:
+
+```text
+.pdf, .docx, .doc, .png, .jpg, .jpeg
+```
+
+Backend endpoints:
+
+```text
+GET /profile
+PATCH /profile
+POST /profile/resume
+```
+
+Resume processing flow:
+
+```text
+Upload resume
+  -> extract text from PDF/DOCX/OCR image
+  -> structure profile with OpenAI
+  -> save public profile in SQLite
+  -> save private contact data separately
+  -> delete uploaded file
+```
+
+Create/update this local file before using AI structuring:
+
+```text
+backend/.env
+```
+
+DeepSeek example:
+
+```env
+LLM_PROVIDER=deepseek
+LLM_API_KEY=your-deepseek-api-key
+LLM_BASE_URL=https://api.deepseek.com
+LLM_RESUME_MODEL=deepseek-chat
+```
+
+OpenAI example:
+
+```env
+LLM_PROVIDER=openai
+LLM_API_KEY=your-openai-api-key
+LLM_RESUME_MODEL=gpt-5.5
+```
+
+If `LLM_API_KEY` is missing, the app saves a basic fallback profile from extracted text and shows a warning.
+
+Image resumes use OCR first. OCR requires Pillow, pytesseract, and a local Tesseract installation; if missing, the upload is accepted but returns a clear warning.
 
 Collect top jobs from pasted/exported job files:
 

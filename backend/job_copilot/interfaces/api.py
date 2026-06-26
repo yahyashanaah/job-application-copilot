@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -25,7 +27,24 @@ from backend.job_copilot.application.discover import (
     DEFAULT_POSTED_WITHIN_DAYS,
     discover_jobs,
 )
+from backend.job_copilot.application.profile_ingestion import (
+    save_structured_resume_profile,
+    structure_resume_with_openai,
+)
+from backend.job_copilot.infrastructure.resume.resume_extractor import (
+    SUPPORTED_RESUME_EXTENSIONS,
+    UnsupportedResumeTypeError,
+    extract_resume_text,
+)
 from backend.job_copilot.infrastructure.sources.discovery_sources import DEFAULT_SOURCES, SUPPORTED_SOURCES
+from backend.job_copilot.infrastructure.storage.profile_store import (
+    EMPTY_PROFILE,
+    ActiveProfileNotFoundError,
+    get_active_profile,
+    load_active_profile,
+    patch_active_profile,
+    public_profile_response,
+)
 from backend.job_copilot.domain.models import CandidateProfile
 
 import json
@@ -57,9 +76,68 @@ class DiscoveryRequest(BaseModel):
     posted_within_days: int | None = DEFAULT_POSTED_WITHIN_DAYS
 
 
+class ProfilePatch(BaseModel):
+    profile: dict[str, Any]
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/profile")
+def get_profile() -> dict[str, Any]:
+    record = get_active_profile(_applications_path())
+    if record:
+        return public_profile_response(record)
+    return {
+        "profile": EMPTY_PROFILE,
+        "source_filename": None,
+        "updated_at": None,
+        "profile_required": True,
+    }
+
+
+@app.patch("/profile")
+def patch_profile(payload: ProfilePatch) -> dict[str, Any]:
+    record = patch_active_profile(
+        patch=payload.profile,
+        database_path=_applications_path(),
+    )
+    return public_profile_response(record)
+
+
+@app.post("/profile/resume")
+def upload_resume_profile(file: UploadFile = File(...)) -> dict[str, Any]:
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in SUPPORTED_RESUME_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported resume type. Supported: {', '.join(sorted(SUPPORTED_RESUME_EXTENSIONS))}",
+        )
+
+    temp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+            temp_path = Path(temp_file.name)
+            shutil.copyfileobj(file.file, temp_file)
+
+        extracted = extract_resume_text(temp_path)
+        structured = structure_resume_with_openai(extracted)
+        record = save_structured_resume_profile(
+            structured=structured,
+            source_filename=file.filename or "resume",
+            database_path=_applications_path(),
+        )
+        response = public_profile_response(record)
+        response["warnings"] = structured.get("warnings", [])
+        return response
+    except UnsupportedResumeTypeError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    finally:
+        file.file.close()
+        if temp_path and temp_path.exists():
+            temp_path.unlink()
 
 
 @app.get("/applications")
@@ -109,7 +187,10 @@ def post_discover(payload: DiscoveryRequest) -> dict[str, Any]:
     if payload.posted_within_days not in allowed_date_filters:
         raise HTTPException(status_code=400, detail="posted_within_days must be one of 1, 3, 7, 14, 30, or null.")
 
-    profile = CandidateProfile.from_dict(json.loads(_profile_path().read_text(encoding="utf-8")))
+    try:
+        profile = CandidateProfile.from_dict(load_active_profile(database_path=_applications_path()))
+    except ActiveProfileNotFoundError as error:
+        raise HTTPException(status_code=400, detail="Upload or save a candidate profile before discovering jobs.") from error
     run = discover_jobs(
         query=payload.query,
         location=payload.location,

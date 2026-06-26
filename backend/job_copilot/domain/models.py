@@ -16,6 +16,11 @@ class CandidateProfile:
     salary_expected: str | None = None
     notice_period: str | None = None
     visa_status: str | None = None
+    education: list[dict[str, Any]] | None = None
+    experience: list[dict[str, Any]] | None = None
+    projects: list[dict[str, Any]] | None = None
+    certifications: list[str] | None = None
+    languages: list[str] | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "CandidateProfile":
@@ -38,12 +43,37 @@ class CandidateProfile:
             salary_expected=data.get("salary_expected"),
             notice_period=data.get("notice_period"),
             visa_status=data.get("visa_status"),
+            education=list(data.get("education", [])),
+            experience=list(data.get("experience", [])),
+            projects=list(data.get("projects", [])),
+            certifications=list(data.get("certifications", [])),
+            languages=list(data.get("languages", [])),
         )
 
     def grouped_skills(self) -> dict[str, list[str]]:
         if self.skill_groups:
             return self.skill_groups
         return {"Skills": self.skills}
+
+    def to_dict(self) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "name": self.name,
+            "summary": self.summary,
+            "target_roles": self.target_roles,
+            "locations": self.locations,
+            "years_experience": self.years_experience,
+            "skills": self.skills,
+            "skill_groups": self.grouped_skills(),
+            "salary_expected": self.salary_expected,
+            "notice_period": self.notice_period,
+            "visa_status": self.visa_status,
+            "education": self.education or [],
+            "experience": self.experience or [],
+            "projects": self.projects or [],
+            "certifications": self.certifications or [],
+            "languages": self.languages or [],
+        }
+        return payload
 
 
 @dataclass(frozen=True)
