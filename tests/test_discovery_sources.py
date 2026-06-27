@@ -75,17 +75,20 @@ class DiscoverySourceParserTest(unittest.TestCase):
         self.assertNotIn("fromage", indeed_url("AI Engineer", "Dubai", posted_within_days=None))
 
     def test_default_sources_are_arab_region_focused(self):
-        self.assertNotIn("linkedin", DEFAULT_SOURCES)
+        self.assertIn("linkedin", DEFAULT_SOURCES)
         for source in ["naukrigulf", "bayt", "gulftalent", "tanqeeb", "wuzzuf", "forasna", "akhtaboot"]:
             self.assertIn(source, DEFAULT_SOURCES)
             self.assertIn(source, SUPPORTED_SOURCES)
 
-    def test_linkedin_fetch_is_disabled(self):
-        result = fetch_source_jobs("linkedin", "AI Engineer", "Dubai", 5)
+    def test_fetches_linkedin_public_jobs(self):
+        response = Mock(status_code=200, text=(FIXTURES / "linkedin_jobs.html").read_text(encoding="utf-8"))
 
-        self.assertEqual(result.jobs, [])
-        self.assertEqual(result.warning["source"], "LinkedIn")
-        self.assertIn("disabled", result.warning["message"].lower())
+        with patch("backend.job_copilot.infrastructure.sources.discovery_sources.requests.get", return_value=response):
+            result = fetch_source_jobs("linkedin", "AI Engineer", "Dubai", 5, posted_within_days=None)
+
+        self.assertEqual(result.warning, None)
+        self.assertEqual(len(result.jobs), 2)
+        self.assertEqual(result.jobs[0].platform, "LinkedIn")
 
     def test_parses_generic_arab_region_source(self):
         html = """
@@ -164,6 +167,48 @@ class DiscoverySourceParserTest(unittest.TestCase):
         self.assertEqual(len(result.jobs), 2)
         self.assertEqual(result.jobs[0].platform, "NaukriGulf")
         browser_fetch.assert_called_once()
+
+    def test_tanqeeb_no_cards_triggers_browser_fallback(self):
+        response = Mock(status_code=200, text="<html><body>No server-rendered cards</body></html>")
+        html = """
+        <article class="job-card">
+          <a href="/s/jobs/ai-engineer-dubai"><h2>AI Engineer</h2></a>
+          <span class="company">Gulf AI</span>
+          <span class="location">Dubai</span>
+          <span class="date">1 day ago</span>
+          <p>Python, FastAPI, RAG and AI agents.</p>
+        </article>
+        """
+
+        with patch("backend.job_copilot.infrastructure.sources.discovery_sources.requests.get", return_value=response):
+            with patch(
+                "backend.job_copilot.infrastructure.sources.discovery_sources.fetch_with_browser",
+                return_value=BrowserFetchResult(html=html),
+            ) as browser_fetch:
+                result = fetch_source_jobs("tanqeeb", "AI Engineer", "Dubai", 5, posted_within_days=None)
+
+        self.assertEqual(result.warning, None)
+        self.assertEqual(len(result.jobs), 1)
+        self.assertEqual(result.jobs[0].platform, "Tanqeeb")
+        browser_fetch.assert_called_once()
+
+    def test_forasna_404_triggers_browser_fallback_warning(self):
+        response = Mock(status_code=404, text="Not found")
+        warning = {
+            "source": "Forasna",
+            "message": "Forasna browser discovery failed after public search.",
+            "url": "https://www.forasna.com/jobs?query=AI+Engineer",
+        }
+
+        with patch("backend.job_copilot.infrastructure.sources.discovery_sources.requests.get", return_value=response):
+            with patch(
+                "backend.job_copilot.infrastructure.sources.discovery_sources.fetch_with_browser",
+                return_value=BrowserFetchResult(html="", warning=warning),
+            ):
+                result = fetch_source_jobs("forasna", "AI Engineer", "Dubai", 5)
+
+        self.assertEqual(result.jobs, [])
+        self.assertEqual(result.warning, warning)
 
     def test_browser_security_warning_returns_no_fake_jobs(self):
         response = Mock(status_code=403, text="Security Check - Indeed")

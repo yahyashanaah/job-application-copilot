@@ -15,6 +15,7 @@ from backend.job_copilot.infrastructure.browser.browser_discovery import fetch_w
 
 
 DEFAULT_SOURCES = (
+    "linkedin",
     "naukrigulf",
     "bayt",
     "gulftalent",
@@ -24,7 +25,7 @@ DEFAULT_SOURCES = (
     "akhtaboot",
     "indeed",
 )
-SUPPORTED_SOURCES = DEFAULT_SOURCES + ("greenhouse", "lever", "ashby", "linkedin")
+SUPPORTED_SOURCES = DEFAULT_SOURCES + ("greenhouse", "lever", "ashby")
 SOURCE_LABELS = {
     "linkedin": "LinkedIn",
     "indeed": "Indeed",
@@ -55,6 +56,7 @@ SECURITY_SIGNALS = (
     "access denied",
     "are you a human",
 )
+BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK = {"indeed", "naukrigulf", "tanqeeb", "forasna"}
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
@@ -108,16 +110,7 @@ def fetch_source_jobs(
     source_key = source.lower()
     if source_key == "linkedin":
         source_url = linkedin_url(query, location, posted_within_days)
-        return SourceResult(
-            source=source_key,
-            source_url=source_url,
-            jobs=[],
-            warning={
-                "source": SOURCE_LABELS[source_key],
-                "message": "LinkedIn discovery is disabled for now because public access is unreliable.",
-                "url": source_url,
-            },
-        )
+        return _fetch_and_parse(source_key, source_url, parse_linkedin_jobs, limit, posted_within_days)
     if source_key == "indeed":
         source_url = indeed_url(query, location, posted_within_days)
         return _fetch_and_parse(source_key, source_url, parse_indeed_jobs, limit, posted_within_days)
@@ -483,7 +476,7 @@ def _fetch_and_parse(
     try:
         response = requests.get(source_url, headers=_headers(), timeout=_request_timeout(source))
         if response.status_code >= 400:
-            if source in {"indeed", "naukrigulf"}:
+            if source in BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK:
                 return _fetch_with_browser_and_parse(source, source_url, parser, limit, posted_within_days)
             return SourceResult(
                 source=source,
@@ -507,9 +500,13 @@ def _fetch_and_parse(
                 },
             )
         jobs = _with_date_filter(parser(response.text, source_url, limit), posted_within_days)
+        if source == "linkedin":
+            jobs = _enrich_linkedin_jobs(jobs)
         if source == "indeed":
             jobs = _enrich_indeed_jobs(jobs)
         if not jobs:
+            if source in BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK:
+                return _fetch_with_browser_and_parse(source, source_url, parser, limit, posted_within_days)
             return SourceResult(
                 source=source,
                 source_url=source_url,
@@ -522,7 +519,7 @@ def _fetch_and_parse(
             )
         return SourceResult(source=source, source_url=source_url, jobs=jobs)
     except requests.RequestException as error:
-        if source in {"indeed", "naukrigulf"}:
+        if source in BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK:
             return _fetch_with_browser_and_parse(source, source_url, parser, limit, posted_within_days)
         return SourceResult(
             source=source,
@@ -544,7 +541,7 @@ def _fetch_with_browser_and_parse(
     posted_within_days: int | None,
 ) -> SourceResult:
     label = SOURCE_LABELS[source]
-    browser_result = fetch_with_browser(source_url, label, timeout=25000 if source == "naukrigulf" else 30000)
+    browser_result = fetch_with_browser(source_url, label, timeout=45000 if source == "naukrigulf" else 30000)
     if browser_result.warning:
         return SourceResult(source=source, source_url=source_url, jobs=[], warning=browser_result.warning)
     if _looks_like_security_page(browser_result.html):
@@ -704,7 +701,7 @@ def _headers() -> dict[str, str]:
 
 
 def _request_timeout(source: str) -> int:
-    return 8 if source == "naukrigulf" else 15
+    return 15 if source == "naukrigulf" else 15
 
 
 def _looks_like_security_page(page_html: str) -> bool:
