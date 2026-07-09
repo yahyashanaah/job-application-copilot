@@ -1,41 +1,54 @@
 "use client";
 
+import type { LucideIcon } from "lucide-react";
 import {
   AlertTriangle,
-  BarChart3,
-  Briefcase,
+  BriefcaseBusiness,
   CheckCircle2,
-  ChevronDown,
-  CircleGauge,
+  ChevronRight,
   Clock3,
   ExternalLink,
   FileText,
-  Filter,
+  Github,
+  Globe,
+  Languages,
   LayoutDashboard,
-  ListChecks,
+  Linkedin,
   Loader2,
+  Mail,
   MapPin,
-  Moon,
-  RefreshCw,
-  Save,
+  Phone,
   Search,
   Settings,
-  ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Star,
   Trash2,
   Upload,
   UserRound,
-  XCircle,
+  X,
 } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
+type View = "profile" | "find" | "review" | "top" | "settings";
 type Status = "shortlisted" | "needs_review" | "applied" | "skipped";
-type TabStatus = "all" | Status;
-type AppView = "dashboard" | "profile" | "find" | "review" | "top" | "settings";
-type SortKey = "score" | "title" | "company" | "status" | "platform";
+
+type Contact = {
+  email?: string | null;
+  phone?: string | null;
+  linkedin?: string | null;
+  address?: string | null;
+  website?: string | null;
+  github?: string | null;
+};
+
+type ProfileResponse = {
+  profile: Record<string, unknown>;
+  private_contact?: Contact;
+  source_filename?: string | null;
+  updated_at?: string | null;
+  profile_required?: boolean;
+  warnings?: string[];
+};
 
 type Application = {
   id: string;
@@ -46,216 +59,158 @@ type Application = {
     location?: string;
     platform?: string;
     link?: string;
-    posted_age?: string;
-    salary?: string;
+    posted_age?: string | null;
+    posted_at?: string | null;
   };
   match: {
     score?: number;
+    reason?: string;
+    matched_roles?: string[];
     matched_skills?: string[];
     missing_skills?: string[];
     matched_skill_groups?: Record<string, string[]>;
-    matched_roles?: string[];
-    reason?: string;
   };
 };
 
-type SourceKey =
-  | "linkedin"
-  | "naukrigulf"
-  | "bayt"
-  | "gulftalent"
-  | "tanqeeb"
-  | "wuzzuf"
-  | "forasna"
-  | "akhtaboot"
-  | "indeed"
-  | "greenhouse"
-  | "lever"
-  | "ashby";
-
-type SourceWarning = string | { source?: string; message?: string; url?: string };
-
-type DiscoveryResponse = {
-  matches: Application[];
-  warnings: SourceWarning[];
+type DiscoverResponse = {
+  matches?: Application[];
+  saved?: Application[];
+  warnings?: Array<string | { source?: string; message?: string; url?: string }>;
 };
 
-type ProfileResponse = {
-  profile: Record<string, unknown>;
-  source_filename?: string | null;
-  updated_at?: string | null;
-  fallback?: boolean;
-  profile_required?: boolean;
-  warnings?: string[];
-};
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8001";
+const SOURCE_OPTIONS = [
+  ["naukrigulf", "NaukriGulf", "Limited"],
+  ["bayt", "Bayt", "Available"],
+  ["gulftalent", "GulfTalent", "Limited"],
+  ["tanqeeb", "Tanqeeb", "Available"],
+  ["wuzzuf", "Wuzzuf", "Available"],
+  ["forasna", "Forasna", "Limited"],
+  ["akhtaboot", "Akhtaboot", "Available"],
+  ["indeed", "Indeed UAE", "Limited"],
+  ["greenhouse", "Greenhouse", "Config"],
+  ["lever", "Lever", "Config"],
+  ["ashby", "Ashby", "Config"],
+] as const;
 
-const tabs: Array<{ label: string; value: TabStatus }> = [
-  { label: "All", value: "all" },
-  { label: "Shortlisted", value: "shortlisted" },
-  { label: "Needs Review", value: "needs_review" },
-  { label: "Applied", value: "applied" },
-  { label: "Skipped", value: "skipped" },
-];
-
-const statusCopy: Record<Status, string> = {
+const DEFAULT_SOURCES = ["naukrigulf", "bayt", "gulftalent", "indeed"];
+const STATUS_LABELS: Record<Status, string> = {
   shortlisted: "Shortlisted",
   needs_review: "Needs Review",
   applied: "Applied",
   skipped: "Skipped",
 };
 
-const statusIcons: Record<Status, LucideIcon> = {
-  shortlisted: Star,
-  needs_review: Clock3,
-  applied: CheckCircle2,
-  skipped: XCircle,
-};
-
-const gulfSources: SourceKey[] = [
-  "linkedin",
-  "naukrigulf",
-  "bayt",
-  "gulftalent",
-  "tanqeeb",
-  "wuzzuf",
-  "forasna",
-  "akhtaboot",
-  "indeed",
-];
-
-const companyBoardSources: SourceKey[] = ["greenhouse", "lever", "ashby"];
-
-const platformOptions: Array<{ label: string; value: SourceKey; group: "Gulf" | "Company" | "Global" }> = [
-  { label: "LinkedIn", value: "linkedin", group: "Global" },
-  { label: "NaukriGulf", value: "naukrigulf", group: "Gulf" },
-  { label: "Bayt", value: "bayt", group: "Gulf" },
-  { label: "GulfTalent", value: "gulftalent", group: "Gulf" },
-  { label: "Tanqeeb", value: "tanqeeb", group: "Gulf" },
-  { label: "Wuzzuf", value: "wuzzuf", group: "Gulf" },
-  { label: "Forasna", value: "forasna", group: "Gulf" },
-  { label: "Akhtaboot", value: "akhtaboot", group: "Gulf" },
-  { label: "Indeed UAE", value: "indeed", group: "Gulf" },
-  { label: "Greenhouse", value: "greenhouse", group: "Company" },
-  { label: "Lever", value: "lever", group: "Company" },
-  { label: "Ashby", value: "ashby", group: "Company" },
-];
-
-const postedOptions: Array<{ label: string; value: string }> = [
-  { label: "Last 24 hours", value: "1" },
-  { label: "Last 3 days", value: "3" },
-  { label: "Last 7 days", value: "7" },
-  { label: "Last 14 days", value: "14" },
-  { label: "Last 30 days", value: "30" },
-  { label: "Any time", value: "" },
-];
-
-const navigation: Array<{ label: string; view: AppView; icon: LucideIcon }> = [
-  { label: "Dashboard", view: "dashboard", icon: LayoutDashboard },
-  { label: "Candidate Profile", view: "profile", icon: UserRound },
-  { label: "Find Jobs", view: "find", icon: Search },
-  { label: "Review Queue", view: "review", icon: ListChecks },
-  { label: "Top Matches", view: "top", icon: Star },
-  { label: "Settings", view: "settings", icon: Settings },
-];
-
-export default function JobCopilotApp() {
-  const [view, setView] = useState<AppView>("dashboard");
-  const [applications, setApplications] = useState<Application[]>([]);
+export default function JobCopilotWorkspace() {
+  const [activeView, setActiveView] = useState<View>("review");
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
-  const [profileJson, setProfileJson] = useState("");
-  const [profileWarnings, setProfileWarnings] = useState<string[]>([]);
-  const [activeTab, setActiveTab] = useState<TabStatus>("all");
+  const [applications, setApplications] = useState<Application[]>([]);
   const [selectedId, setSelectedId] = useState<string>("");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [sortKey, setSortKey] = useState<SortKey>("score");
-  const [isLoading, setIsLoading] = useState(true);
-  const [isUploadingProfile, setIsUploadingProfile] = useState(false);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDiscovering, setIsDiscovering] = useState(false);
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<Application | null>(null);
   const [query, setQuery] = useState("AI Engineer");
   const [location, setLocation] = useState("Dubai");
-  const [selectedSources, setSelectedSources] = useState<SourceKey[]>(gulfSources);
   const [postedWithin, setPostedWithin] = useState("7");
-  const [sourceWarnings, setSourceWarnings] = useState<SourceWarning[]>([]);
-  const [lastSearchSummary, setLastSearchSummary] = useState("");
+  const [selectedSources, setSelectedSources] = useState<string[]>(DEFAULT_SOURCES);
+  const [queueSearch, setQueueSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | Status>("all");
+  const [sourceFilter, setSourceFilter] = useState("all");
+  const [sortKey, setSortKey] = useState("score");
 
-  async function loadApplications() {
-    setIsLoading(true);
-    setError("");
-    try {
-      const response = await fetch(`${API_BASE}/applications`, { cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load applications.");
-      const payload = (await response.json()) as Application[];
-      setApplications(payload);
-      setSelectedId((current) => current || payload[0]?.id || "");
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load applications.");
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    void loadAll();
+  }, []);
+
+  useEffect(() => {
+    if (!selectedId && applications.length) {
+      setSelectedId(applications[0].id);
     }
+  }, [applications, selectedId]);
+
+  async function loadAll() {
+    setIsLoading(true);
+    await Promise.all([loadProfile(), loadApplications()]);
+    setIsLoading(false);
   }
 
   async function loadProfile() {
+    setError("");
     try {
       const response = await fetch(`${API_BASE}/profile`, { cache: "no-store" });
       if (!response.ok) throw new Error("Could not load profile.");
       const payload = (await response.json()) as ProfileResponse;
       setProfile(payload);
-      setProfileJson(JSON.stringify(payload.profile, null, 2));
-      setProfileWarnings(payload.warnings ?? []);
-    } catch (profileError) {
-      setError(profileError instanceof Error ? profileError.message : "Could not load profile.");
+      setWarnings(payload.warnings ?? []);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load profile.");
     }
   }
 
-  useEffect(() => {
-    loadApplications();
-    loadProfile();
-  }, []);
+  async function loadApplications() {
+    try {
+      const response = await fetch(`${API_BASE}/applications`, { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load jobs.");
+      setApplications((await response.json()) as Application[]);
+    } catch {
+      setApplications([]);
+    }
+  }
 
-  const counts = useMemo(() => {
-    return applications.reduce(
-      (acc, application) => {
-        acc.all += 1;
-        acc[application.status] += 1;
-        return acc;
-      },
-      { all: 0, shortlisted: 0, needs_review: 0, applied: 0, skipped: 0 },
-    );
-  }, [applications]);
+  async function uploadResume(file: File | null) {
+    if (!file) return;
+    setError("");
+    setWarnings([]);
+    setIsUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`${API_BASE}/profile/resume`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!response.ok) throw new Error((await response.text()) || "Could not upload resume.");
+      const payload = (await response.json()) as ProfileResponse;
+      setProfile(payload);
+      setWarnings(payload.warnings ?? []);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Could not upload resume.");
+    } finally {
+      setIsUploading(false);
+    }
+  }
 
-  const filteredApplications = useMemo(() => {
-    const filtered =
-      activeTab === "all"
-        ? applications
-        : applications.filter((application) => application.status === activeTab);
-
-    return filtered.slice().sort((a, b) => compareApplications(a, b, sortKey));
-  }, [activeTab, applications, sortKey]);
-
-  const topMatches = useMemo(() => {
-    return applications
-      .filter((application) => application.status !== "skipped")
-      .slice()
-      .sort((a, b) => scoreOf(b) - scoreOf(a))
-      .slice(0, 10);
-  }, [applications]);
-
-  const selectedApplication =
-    applications.find((application) => application.id === selectedId) ??
-    filteredApplications[0] ??
-    applications[0];
-
-  const averageScore = useMemo(() => {
-    const scored = applications.filter((application) => typeof application.match.score === "number");
-    if (!scored.length) return 0;
-    return Math.round(scored.reduce((sum, application) => sum + scoreOf(application), 0) / scored.length);
-  }, [applications]);
-
-  const completion = profileCompletion(profile);
+  async function discoverJobs() {
+    setError("");
+    setWarnings([]);
+    setIsDiscovering(true);
+    try {
+      const response = await fetch(`${API_BASE}/discover`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          query,
+          location,
+          sources: selectedSources,
+          posted_within_days: postedWithin === "any" ? null : Number(postedWithin),
+        }),
+      });
+      if (!response.ok) throw new Error((await response.text()) || "Could not discover jobs.");
+      const payload = (await response.json()) as DiscoverResponse;
+      setWarnings((payload.warnings ?? []).map(warningText));
+      await loadApplications();
+      setActiveView("review");
+    } catch (discoverError) {
+      setError(discoverError instanceof Error ? discoverError.message : "Could not discover jobs.");
+    } finally {
+      setIsDiscovering(false);
+    }
+  }
 
   async function updateStatus(applicationId: string, status: Status) {
     setError("");
@@ -265,1067 +220,828 @@ export default function JobCopilotApp() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
-      if (!response.ok) throw new Error("Could not update status.");
+      if (!response.ok) throw new Error((await response.text()) || "Could not update status.");
       const updated = (await response.json()) as Application;
-      setApplications((current) =>
-        current.map((application) => (application.id === applicationId ? updated : application)),
-      );
-      setSelectedId(updated.id);
-    } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : "Could not update status.");
+      setApplications((current) => current.map((item) => (item.id === applicationId ? updated : item)));
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : "Could not update status.");
     }
   }
 
-  async function bulkUpdateStatus(status: Status) {
-    await Promise.all(selectedIds.map((applicationId) => updateStatus(applicationId, status)));
-    setSelectedIds([]);
-  }
-
-  async function removeApplication(applicationId: string) {
+  async function confirmRemove() {
+    if (!pendingRemove) return;
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/applications/${applicationId}`, { method: "DELETE" });
-      if (!response.ok) throw new Error("Could not remove job.");
-      setApplications((current) => {
-        const next = current.filter((application) => application.id !== applicationId);
-        setSelectedId(next[0]?.id || "");
-        return next;
+      const response = await fetch(`${API_BASE}/applications/${pendingRemove.id}`, {
+        method: "DELETE",
       });
-      setSelectedIds((current) => current.filter((id) => id !== applicationId));
+      if (!response.ok) throw new Error((await response.text()) || "Could not remove job.");
+      setApplications((current) => current.filter((application) => application.id !== pendingRemove.id));
+      if (selectedId === pendingRemove.id) setSelectedId("");
+      setPendingRemove(null);
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "Could not remove job.");
     }
   }
 
-  async function uploadResume(file: File | null) {
-    if (!file) return;
-    setError("");
-    setProfileWarnings([]);
-    setIsUploadingProfile(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(`${API_BASE}/profile/resume`, {
-        method: "POST",
-        body: formData,
-      });
-      if (!response.ok) throw new Error("Could not upload resume.");
-      const payload = (await response.json()) as ProfileResponse;
-      setProfile(payload);
-      setProfileJson(JSON.stringify(payload.profile, null, 2));
-      setProfileWarnings(payload.warnings ?? []);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Could not upload resume.");
-    } finally {
-      setIsUploadingProfile(false);
-    }
-  }
-
-  async function saveProfile() {
-    setError("");
-    setIsSavingProfile(true);
-    try {
-      const parsedProfile = JSON.parse(profileJson) as Record<string, unknown>;
-      const response = await fetch(`${API_BASE}/profile`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ profile: parsedProfile }),
-      });
-      if (!response.ok) throw new Error("Could not save profile.");
-      const payload = (await response.json()) as ProfileResponse;
-      setProfile(payload);
-      setProfileJson(JSON.stringify(payload.profile, null, 2));
-      setProfileWarnings([]);
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save profile.");
-    } finally {
-      setIsSavingProfile(false);
-    }
-  }
-
-  function toggleSource(source: SourceKey) {
+  function toggleSource(source: string) {
     setSelectedSources((current) =>
       current.includes(source) ? current.filter((item) => item !== source) : [...current, source],
     );
   }
 
-  async function discoverJobs() {
-    setError("");
-    setSourceWarnings([]);
-    setIsDiscovering(true);
-    const postedWithinDays = postedWithin ? Number(postedWithin) : null;
-    try {
-      const response = await fetch(`${API_BASE}/discover`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query,
-          location,
-          sources: selectedSources,
-          raw_limit: 50,
-          min_score: 60,
-          save_limit: 10,
-          top: 5,
-          posted_within_days: postedWithinDays,
-        }),
-      });
-      if (!response.ok) throw new Error("Could not discover jobs.");
-      const payload = (await response.json()) as DiscoveryResponse;
-      setSourceWarnings(payload.warnings ?? []);
-      setLastSearchSummary(`${payload.matches.length} saved from ${selectedSources.length} sources`);
-      await loadApplications();
-      setSelectedId(payload.matches[0]?.id || selectedId);
-      setView("review");
-    } catch (discoverError) {
-      setError(discoverError instanceof Error ? discoverError.message : "Could not discover jobs.");
-    } finally {
-      setIsDiscovering(false);
-    }
-  }
-
-  function toggleSelected(applicationId: string) {
-    setSelectedIds((current) =>
-      current.includes(applicationId)
-        ? current.filter((id) => id !== applicationId)
-        : [...current, applicationId],
-    );
-  }
-
-  function chooseJob(application: Application) {
-    setSelectedId(application.id);
-  }
-
-  function moveSelection(direction: 1 | -1) {
-    const currentIndex = filteredApplications.findIndex((application) => application.id === selectedId);
-    const next = filteredApplications[currentIndex + direction];
-    if (next) setSelectedId(next.id);
-  }
-
-  const appState = {
-    applications,
-    profile,
-    profileJson,
-    profileWarnings,
-    counts,
-    filteredApplications,
-    topMatches,
-    selectedApplication,
-    averageScore,
-    completion,
-    activeTab,
-    selectedIds,
+  const profileData = profile?.profile ?? {};
+  const contact = profile?.private_contact ?? {};
+  const hasProfile = Boolean(profileData.name);
+  const skills = useMemo(() => profileSkills(profileData), [profileData]);
+  const roles = profileList(profileData, "target_roles");
+  const locations = profileList(profileData, "locations");
+  const languages = profileList(profileData, "languages");
+  const completeness = profileCompleteness(profileData, contact);
+  const selectedApplication = applications.find((item) => item.id === selectedId) ?? applications[0] ?? null;
+  const visibleApplications = filterApplications(applications, {
+    activeView,
+    query: queueSearch,
+    statusFilter,
+    sourceFilter,
     sortKey,
-    isLoading,
-    isUploadingProfile,
-    isSavingProfile,
-    isDiscovering,
-    error,
-    query,
-    location,
-    selectedSources,
-    postedWithin,
-    sourceWarnings,
-    lastSearchSummary,
-  };
-
-  const actions = {
-    setView,
-    setProfileJson,
-    setActiveTab,
-    setSortKey,
-    setQuery,
-    setLocation,
-    setPostedWithin,
-    setSelectedSources,
-    loadApplications,
-    updateStatus,
-    bulkUpdateStatus,
-    removeApplication,
-    uploadResume,
-    saveProfile,
-    toggleSource,
-    discoverJobs,
-    toggleSelected,
-    chooseJob,
-    moveSelection,
-  };
+  });
+  const stats = queueStats(applications);
 
   return (
     <main className="appShell">
-      <Sidebar view={view} setView={setView} counts={counts} profile={profile} />
-      <section className="appMain">
-        <Topbar view={view} profile={profile} onRefresh={loadApplications} />
-        {error ? <ErrorBanner message={error} /> : null}
-        {view === "dashboard" ? <DashboardView state={appState} actions={actions} /> : null}
-        {view === "profile" ? <ProfileView state={appState} actions={actions} /> : null}
-        {view === "find" ? <FindJobsView state={appState} actions={actions} /> : null}
-        {view === "review" ? <ReviewQueueView state={appState} actions={actions} mode="queue" /> : null}
-        {view === "top" ? <ReviewQueueView state={appState} actions={actions} mode="top" /> : null}
-        {view === "settings" ? <SettingsView state={appState} /> : null}
+      <Sidebar
+        activeView={activeView}
+        completeness={completeness}
+        hasProfile={hasProfile}
+        profileName={String(profileData.name || "No active profile")}
+        setActiveView={setActiveView}
+      />
+
+      <section className="workspace">
+        <TopBar
+          activeView={activeView}
+          applicationCount={applications.length}
+          completeness={completeness}
+          isDiscovering={isDiscovering}
+          lastUpdated={profile?.updated_at}
+          onFindJobs={() => setActiveView("find")}
+        />
+
+        {error ? <Alert tone="danger" title="Action failed" message={error} /> : null}
+        {warnings.length ? <Alert tone="warning" title="Source notes" message={warnings.join(" ")} /> : null}
+
+        {activeView === "profile" ? (
+          <ProfileView
+            contact={contact}
+            hasProfile={hasProfile}
+            isUploading={isUploading}
+            languages={languages}
+            locations={locations}
+            profileData={profileData}
+            roles={roles}
+            skills={skills}
+            sourceFilename={profile?.source_filename}
+            updatedAt={profile?.updated_at}
+            uploadResume={uploadResume}
+            openDetails={() => setIsDetailsOpen(true)}
+          />
+        ) : null}
+
+        {activeView === "find" ? (
+          <FindJobsView
+            discoverJobs={discoverJobs}
+            isDiscovering={isDiscovering}
+            location={location}
+            postedWithin={postedWithin}
+            query={query}
+            selectedSources={selectedSources}
+            setLocation={setLocation}
+            setPostedWithin={setPostedWithin}
+            setQuery={setQuery}
+            toggleSource={toggleSource}
+          />
+        ) : null}
+
+        {activeView === "review" || activeView === "top" ? (
+          <ReviewQueueView
+            activeView={activeView}
+            applications={visibleApplications}
+            isLoading={isLoading}
+            queueSearch={queueSearch}
+            selectedApplication={selectedApplication}
+            selectedId={selectedId}
+            setActiveView={setActiveView}
+            setPendingRemove={setPendingRemove}
+            setQueueSearch={setQueueSearch}
+            setSelectedId={setSelectedId}
+            setSortKey={setSortKey}
+            setSourceFilter={setSourceFilter}
+            setStatusFilter={setStatusFilter}
+            sortKey={sortKey}
+            sourceFilter={sourceFilter}
+            stats={stats}
+            statusFilter={statusFilter}
+            updateStatus={updateStatus}
+          />
+        ) : null}
+
+        {activeView === "settings" ? (
+          <SettingsView apiBase={API_BASE} completeness={completeness} hasProfile={hasProfile} />
+        ) : null}
       </section>
+
+      {isDetailsOpen ? (
+        <ProfileDetailsModal
+          contact={contact}
+          profile={profileData}
+          sourceFilename={profile?.source_filename}
+          updatedAt={profile?.updated_at}
+          onClose={() => setIsDetailsOpen(false)}
+        />
+      ) : null}
+
+      {pendingRemove ? (
+        <ConfirmRemovePopover
+          application={pendingRemove}
+          onCancel={() => setPendingRemove(null)}
+          onRemove={confirmRemove}
+        />
+      ) : null}
     </main>
   );
 }
 
-type AppState = ReturnType<typeof useAppStateType>;
-type AppActions = ReturnType<typeof useAppActionsType>;
-
-function useAppStateType() {
-  return {} as {
-    applications: Application[];
-    profile: ProfileResponse | null;
-    profileJson: string;
-    profileWarnings: string[];
-    counts: Record<TabStatus, number>;
-    filteredApplications: Application[];
-    topMatches: Application[];
-    selectedApplication?: Application;
-    averageScore: number;
-    completion: number;
-    activeTab: TabStatus;
-    selectedIds: string[];
-    sortKey: SortKey;
-    isLoading: boolean;
-    isUploadingProfile: boolean;
-    isSavingProfile: boolean;
-    isDiscovering: boolean;
-    error: string;
-    query: string;
-    location: string;
-    selectedSources: SourceKey[];
-    postedWithin: string;
-    sourceWarnings: SourceWarning[];
-    lastSearchSummary: string;
-  };
-}
-
-function useAppActionsType() {
-  return {} as {
-    setView: (view: AppView) => void;
-    setProfileJson: (value: string) => void;
-    setActiveTab: (value: TabStatus) => void;
-    setSortKey: (value: SortKey) => void;
-    setQuery: (value: string) => void;
-    setLocation: (value: string) => void;
-    setPostedWithin: (value: string) => void;
-    setSelectedSources: (value: SourceKey[]) => void;
-    loadApplications: () => Promise<void>;
-    updateStatus: (applicationId: string, status: Status) => Promise<void>;
-    bulkUpdateStatus: (status: Status) => Promise<void>;
-    removeApplication: (applicationId: string) => Promise<void>;
-    uploadResume: (file: File | null) => Promise<void>;
-    saveProfile: () => Promise<void>;
-    toggleSource: (source: SourceKey) => void;
-    discoverJobs: () => Promise<void>;
-    toggleSelected: (applicationId: string) => void;
-    chooseJob: (application: Application) => void;
-    moveSelection: (direction: 1 | -1) => void;
-  };
-}
-
 function Sidebar({
-  view,
-  setView,
-  counts,
-  profile,
+  activeView,
+  completeness,
+  hasProfile,
+  profileName,
+  setActiveView,
 }: {
-  view: AppView;
-  setView: (view: AppView) => void;
-  counts: Record<TabStatus, number>;
-  profile: ProfileResponse | null;
+  activeView: View;
+  completeness: number;
+  hasProfile: boolean;
+  profileName: string;
+  setActiveView: (view: View) => void;
 }) {
+  const items: Array<[View, string, LucideIcon]> = [
+    ["profile", "Profile", UserRound],
+    ["find", "Find Jobs", Search],
+    ["review", "Review Queue", LayoutDashboard],
+    ["top", "Top Matches", Star],
+    ["settings", "Settings", Settings],
+  ];
   return (
-    <aside className="sidebar" aria-label="Application navigation">
+    <aside className="sidebar">
       <div className="brand">
         <div className="brandMark">J</div>
         <div>
           <strong>Job Copilot</strong>
-          <span>Human review pipeline</span>
+          <span>Human review console</span>
         </div>
       </div>
 
-      <nav className="sideNav">
-        {navigation.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              className={view === item.view ? "sideNavItem activeSideNav" : "sideNavItem"}
-              key={item.view}
-              onClick={() => setView(item.view)}
-              type="button"
-            >
-              <Icon size={17} />
-              <span>{item.label}</span>
-              {item.view === "review" ? <strong>{counts.needs_review}</strong> : null}
-              {item.view === "top" ? <strong>{counts.shortlisted}</strong> : null}
-            </button>
-          );
-        })}
+      <nav className="sideNav" aria-label="Workspace navigation">
+        {items.map(([view, label, Icon]) => (
+          <button className={activeView === view ? "sideNavItem active" : "sideNavItem"} key={view} onClick={() => setActiveView(view)} type="button">
+            <Icon size={18} />
+            <span>{label}</span>
+          </button>
+        ))}
       </nav>
 
-      <div className="sidebarFooter">
-        <div className="sidebarUser">
-          <div className="avatar">{initials(profileName(profile))}</div>
-          <div>
-            <strong>{profileMissing(profile) ? "No profile" : profileName(profile)}</strong>
-            <span>{profileMissing(profile) ? "Upload resume" : "Active profile"}</span>
-          </div>
+      <div className="sidebarProfile">
+        <span>{hasProfile ? "Profile ready" : "Profile needed"}</span>
+        <strong>{profileName}</strong>
+        <div className="miniProgress">
+          <span style={{ width: `${completeness}%` }} />
         </div>
-        <button className="sideNavItem compact" type="button">
-          <Moon size={16} />
-          <span>Dark mode</span>
-        </button>
-        <span className="version">v0.1 local</span>
+        <small>{completeness}% complete</small>
       </div>
     </aside>
   );
 }
 
-function Topbar({
-  view,
-  profile,
-  onRefresh,
+function TopBar({
+  activeView,
+  applicationCount,
+  completeness,
+  isDiscovering,
+  lastUpdated,
+  onFindJobs,
 }: {
-  view: AppView;
-  profile: ProfileResponse | null;
-  onRefresh: () => Promise<void>;
+  activeView: View;
+  applicationCount: number;
+  completeness: number;
+  isDiscovering: boolean;
+  lastUpdated?: string | null;
+  onFindJobs: () => void;
 }) {
-  const title = {
-    dashboard: "Dashboard",
-    profile: "Candidate Profile",
-    find: "Find Jobs",
-    review: "Review Queue",
-    top: "Top Matches",
-    settings: "Settings",
-  }[view];
-
-  const description = {
-    dashboard: "Operational overview for resume, discovery, and application review.",
-    profile: "Upload, inspect, and correct the matching profile.",
-    find: "Search Gulf and Arab-region job sources with date and platform filters.",
-    review: "Decide what to shortlist, skip, mark applied, or remove.",
-    top: "Focus on the highest scoring jobs first.",
-    settings: "Local runtime and workflow rules.",
-  }[view];
-
+  const title = activeView === "review" ? "Review Queue" : activeView === "top" ? "Top Matches" : activeView === "find" ? "Find Jobs" : activeView === "profile" ? "Candidate Profile" : "Settings";
+  const context = activeView === "review" || activeView === "top" ? `${applicationCount} jobs ready for review` : "Keep profile, discovery, and review controls aligned.";
   return (
-    <header className="topbar">
+    <header className="topBar">
       <div>
-        <p className="eyebrow">Job Application Copilot</p>
         <h1>{title}</h1>
-        <p>{description}</p>
+        <p>{context}</p>
       </div>
-      <div className="topbarActions">
-        <span className="activeProfile">
-          Active profile: <strong>{profileMissing(profile) ? "Not ready" : profileName(profile)}</strong>
+      <div className="topBarActions">
+        <Badge tone={completeness >= 80 ? "success" : "warning"}>Profile {completeness}% complete</Badge>
+        <span className="syncText">
+          <Clock3 size={14} />
+          {lastUpdated ? `Updated ${formatDate(lastUpdated)}` : "No extraction yet"}
         </span>
-        <button className="iconButton" onClick={onRefresh} aria-label="Refresh jobs" type="button">
-          <RefreshCw size={17} />
+        <button className="primaryButton" onClick={onFindJobs} type="button">
+          {isDiscovering ? <Loader2 className="spin" size={16} /> : <Search size={16} />}
+          {isDiscovering ? "Searching..." : "Find Jobs"}
         </button>
       </div>
     </header>
   );
 }
 
-function DashboardView({ state, actions }: { state: AppState; actions: AppActions }) {
+function ProfileView({
+  contact,
+  hasProfile,
+  isUploading,
+  languages,
+  locations,
+  profileData,
+  roles,
+  skills,
+  sourceFilename,
+  updatedAt,
+  uploadResume,
+  openDetails,
+}: {
+  contact: Contact;
+  hasProfile: boolean;
+  isUploading: boolean;
+  languages: string[];
+  locations: string[];
+  profileData: Record<string, unknown>;
+  roles: string[];
+  skills: string[];
+  sourceFilename?: string | null;
+  updatedAt?: string | null;
+  uploadResume: (file: File | null) => void;
+  openDetails: () => void;
+}) {
   return (
-    <div className="pageStack">
-      <section className="metricGrid">
-        <MetricCard label="Profile Completion" value={`${state.completion}%`} icon={CircleGauge} accent="blue" />
-        <MetricCard label="Jobs Found" value={state.counts.all} icon={Briefcase} accent="slate" />
-        <MetricCard label="Needs Review" value={state.counts.needs_review} icon={Clock3} accent="amber" />
-        <MetricCard label="Average Score" value={`${state.averageScore}/100`} icon={BarChart3} accent="emerald" />
-        <MetricCard label="Shortlisted" value={state.counts.shortlisted} icon={Star} accent="amber" />
-        <MetricCard label="Applied" value={state.counts.applied} icon={CheckCircle2} accent="emerald" />
-      </section>
-
-      <section className="dashboardGrid">
-        <Panel className="nextActionPanel">
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Next action</p>
-              <h2>{profileMissing(state.profile) ? "Upload your resume to begin" : "Review your strongest matches"}</h2>
-            </div>
-            <Sparkles size={20} />
+    <section className="profileGrid">
+      <div className="panel uploadPanel">
+        <div className="panelHeader compact">
+          <div>
+            <p className="eyebrow">Resume source</p>
+            <h2>Build matching profile</h2>
           </div>
-          <p className="panelText">
-            {profileMissing(state.profile)
-              ? "The matcher needs a structured candidate profile before discovery can recommend jobs."
-              : state.counts.needs_review
-                ? `${state.counts.needs_review} jobs need your decision. Start with the highest score and remove noise quickly.`
-                : "Your queue is clean. Run discovery again when you want fresh postings."}
-          </p>
-          <div className="buttonRow">
-            <button className="primaryButton" onClick={() => actions.setView(profileMissing(state.profile) ? "profile" : "review")} type="button">
-              {profileMissing(state.profile) ? "Upload Resume" : "Open Review Queue"}
-            </button>
-            <button className="secondaryButton" onClick={() => actions.setView("find")} type="button">
-              Find Jobs
-            </button>
-          </div>
-        </Panel>
-
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Platform health</p>
-              <h2>Discovery sources</h2>
-            </div>
-            <ShieldCheck size={20} />
-          </div>
-          <div className="healthList">
-            {platformOptions.slice(0, 8).map((source) => (
-              <div className="healthRow" key={source.value}>
-                <span>{source.label}</span>
-              <PlatformBadge
-                label={
-                  source.group === "Company"
-                    ? "Company board"
-                    : source.group === "Global"
-                      ? "Public jobs"
-                      : "Public HTML"
-                }
-              />
-              </div>
-            ))}
-          </div>
-        </Panel>
-      </section>
-
-      <section className="dashboardGrid">
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">AI recommendations</p>
-              <h2>Top matches</h2>
-            </div>
-            <button className="textButton" onClick={() => actions.setView("top")} type="button">
-              View all
-            </button>
-          </div>
-          <CompactJobList
-            jobs={state.topMatches.slice(0, 5)}
-            emptyTitle="No top matches yet"
-            emptyText="Run discovery after uploading a resume."
-            onSelect={(application) => {
-              actions.chooseJob(application);
-              actions.setView("top");
-            }}
+          <FileText size={18} />
+        </div>
+        <label className="dropZone">
+          {isUploading ? <Loader2 className="spin" size={28} /> : <Upload size={28} />}
+          <strong>{isUploading ? "Extracting..." : "Upload resume"}</strong>
+          <span>PDF, DOCX, PNG, JPG, or JPEG.</span>
+          <input
+            accept=".pdf,.docx,.doc,.png,.jpg,.jpeg"
+            disabled={isUploading}
+            onChange={(event) => uploadResume(event.target.files?.[0] ?? null)}
+            type="file"
           />
-        </Panel>
+        </label>
+        <div className="statusList">
+          <InfoRow label="Active resume" value={sourceFilename || "No file uploaded"} />
+          <InfoRow label="Last extracted" value={updatedAt ? formatDate(updatedAt) : "Not extracted"} />
+          <InfoRow label="Extraction state" value={hasProfile ? "Complete" : "Upload required"} />
+        </div>
+      </div>
 
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Recent activity</p>
-              <h2>Pipeline status</h2>
-            </div>
-          </div>
-          <div className="activityList">
-            <Activity label="Resume profile" value={profileMissing(state.profile) ? "Waiting for upload" : `Updated ${formatDate(state.profile?.updated_at || "")}`} />
-            <Activity label="Last search" value={state.lastSearchSummary || "No search in this session"} />
-            <Activity label="Manual applied only" value="Auto-apply is disabled" />
-            <Activity label="Review target" value="Top 5 to 10 jobs" />
-          </div>
-        </Panel>
-      </section>
-    </div>
-  );
-}
-
-function ProfileView({ state, actions }: { state: AppState; actions: AppActions }) {
-  const skillGroups = profileSkillGroups(state.profile);
-
-  return (
-    <div className="pageStack">
-      <section className="profileLayout">
-        <Panel className="resumeCard">
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Resume upload</p>
-              <h2>Build the matching profile</h2>
-            </div>
-            <FileText size={20} />
-          </div>
-          <p className="panelText">
-            Upload PDF, DOCX, DOC, PNG, JPG, or JPEG. The file is extracted, structured, saved locally, and removed after processing.
-          </p>
-          <label className="uploadButton">
-            {state.isUploadingProfile ? <Loader2 className="spin" size={17} /> : <Upload size={17} />}
-            {state.isUploadingProfile ? "Extracting resume..." : "Upload Resume"}
-            <input
-              accept=".pdf,.docx,.doc,.png,.jpg,.jpeg"
-              disabled={state.isUploadingProfile}
-              onChange={(event) => actions.uploadResume(event.target.files?.[0] ?? null)}
-              type="file"
-            />
-          </label>
-          <Progress value={state.completion} label="Profile completeness" />
-          {state.profileWarnings.length ? <WarningList warnings={state.profileWarnings} /> : null}
-        </Panel>
-
-        <Panel className="profileSummaryCard">
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Profile summary</p>
-              <h2>{profileMissing(state.profile) ? "No active profile" : profileName(state.profile)}</h2>
-            </div>
-            <UserRound size={20} />
-          </div>
-          <p className="panelText">
-            {profileMissing(state.profile)
-              ? "Upload a resume to create a fresh matching profile."
-              : String(state.profile?.profile?.summary ?? "No profile summary yet.")}
-          </p>
-          <FieldGrid
-            fields={[
-              ["Experience", profileMissing(state.profile) ? "Not extracted" : `${String(state.profile?.profile?.years_experience ?? 0)} years`],
-              ["Locations", profileList(state.profile, "locations").join(", ") || "Not set"],
-              ["Notice", String(state.profile?.profile?.notice_period ?? "Not set")],
-              ["Salary", String(state.profile?.profile?.salary_expected ?? "Not set")],
-            ]}
-          />
-        </Panel>
-      </section>
-
-      <section className="profileLayout wide">
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Extracted fields</p>
-              <h2>Skills, roles, and preferences</h2>
-            </div>
-          </div>
-          <div className="profileSections">
-            <ProfileSection title="Target roles" items={profileList(state.profile, "target_roles")} tone="blue" />
-            <ProfileSection title="Preferred locations" items={profileList(state.profile, "locations")} tone="slate" />
-            {Object.entries(skillGroups).map(([group, skills]) => (
-              <ProfileSection key={group} title={group} items={skills} tone="emerald" />
-            ))}
-          </div>
-        </Panel>
-
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Manual correction</p>
-              <h2>Editable JSON profile</h2>
-            </div>
-            <button className="secondaryButton" disabled={state.isSavingProfile} onClick={actions.saveProfile} type="button">
-              <Save size={16} />
-              {state.isSavingProfile ? "Saving..." : "Save Profile"}
-            </button>
-          </div>
-          <textarea
-            className="jsonEditor"
-            aria-label="Editable candidate profile JSON"
-            value={state.profileJson}
-            onChange={(event) => actions.setProfileJson(event.target.value)}
-          />
-        </Panel>
-      </section>
-    </div>
-  );
-}
-
-function FindJobsView({ state, actions }: { state: AppState; actions: AppActions }) {
-  const gulfSelected = gulfSources.every((source) => state.selectedSources.includes(source));
-  const boardsSelected = companyBoardSources.every((source) => state.selectedSources.includes(source));
-
-  return (
-    <div className="pageStack">
-      <Panel className="findPanel">
+      <div className="panel">
         <div className="panelHeader">
           <div>
-            <p className="eyebrow">Real job discovery</p>
-            <h2>Search Gulf and Arab-region jobs</h2>
+            <p className="eyebrow">Active candidate profile</p>
+            <h2>{hasProfile ? String(profileData.name) : "No resume uploaded yet"}</h2>
+            <p>{hasProfile ? String(profileData.summary ?? "Profile extracted from resume.") : "Upload a resume to extract skills, roles, experience, and location preferences."}</p>
           </div>
-          <Search size={20} />
+          <button className="secondaryButton" disabled={!hasProfile} onClick={openDetails} type="button">
+            View full details
+          </button>
+        </div>
+        <div className="infoGrid">
+          <InfoTile icon={Mail} label="Email" value={contact.email || "Not found"} />
+          <InfoTile icon={Phone} label="Phone" value={contact.phone || "Not found"} />
+          <InfoTile icon={Linkedin} label="LinkedIn" value={contact.linkedin || "Not found"} />
+          <InfoTile icon={MapPin} label="Location" value={contact.address || locations.join(", ") || "Not found"} />
+          <InfoTile icon={BriefcaseBusiness} label="Experience" value={`${String(profileData.years_experience ?? 0)} years`} />
+          <InfoTile icon={Globe} label="Website" value={contact.website || "Not found"} />
+        </div>
+        <ProfileSection title="Target roles" items={roles} />
+        <ProfileSection title="Core skills" items={skills.slice(0, 24)} />
+        <ProfileSection title="Languages" items={languages} />
+      </div>
+    </section>
+  );
+}
+
+function FindJobsView({
+  discoverJobs,
+  isDiscovering,
+  location,
+  postedWithin,
+  query,
+  selectedSources,
+  setLocation,
+  setPostedWithin,
+  setQuery,
+  toggleSource,
+}: {
+  discoverJobs: () => void;
+  isDiscovering: boolean;
+  location: string;
+  postedWithin: string;
+  query: string;
+  selectedSources: string[];
+  setLocation: (value: string) => void;
+  setPostedWithin: (value: string) => void;
+  setQuery: (value: string) => void;
+  toggleSource: (source: string) => void;
+}) {
+  return (
+    <div className="pageStack">
+      <section className="panel">
+        <div className="panelHeader">
+          <div>
+            <p className="eyebrow">Controlled discovery</p>
+            <h2>Search Gulf and Arab-region jobs</h2>
+            <p>Collect jobs from selected public sources, score them against the active profile, and save only useful matches.</p>
+          </div>
+          <button className="primaryButton" disabled={isDiscovering || selectedSources.length === 0} onClick={discoverJobs} type="button">
+            {isDiscovering ? <Loader2 className="spin" size={16} /> : <Search size={16} />}
+            {isDiscovering ? "Searching..." : "Find Jobs"}
+          </button>
         </div>
 
         <div className="searchGrid">
           <label className="field">
-            <span>Role or keywords</span>
-            <input value={state.query} onChange={(event) => actions.setQuery(event.target.value)} />
+            <span>Role / query</span>
+            <input value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
           <label className="field">
             <span>Location</span>
-            <input value={state.location} onChange={(event) => actions.setLocation(event.target.value)} />
+            <input value={location} onChange={(event) => setLocation(event.target.value)} />
           </label>
           <label className="field">
-            <span>Posted date</span>
-            <select value={state.postedWithin} onChange={(event) => actions.setPostedWithin(event.target.value)}>
-              {postedOptions.map((option) => (
-                <option key={option.label} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
+            <span>Posted</span>
+            <select value={postedWithin} onChange={(event) => setPostedWithin(event.target.value)}>
+              <option value="1">Last 24 hours</option>
+              <option value="3">Last 3 days</option>
+              <option value="7">Last 7 days</option>
+              <option value="14">Last 14 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="any">Any time</option>
             </select>
           </label>
         </div>
+      </section>
 
-        <div className="sourceToolbar">
+      <section className="panel">
+        <div className="panelHeader compact">
           <div>
-            <h3>Platforms</h3>
-            <p>Select one or many sources. Blocked sources return warnings instead of fake results.</p>
+            <p className="eyebrow">Sources</p>
+            <h2>Choose platforms</h2>
           </div>
-          <div className="buttonRow">
-            <button
-              className={gulfSelected ? "secondaryButton selected" : "secondaryButton"}
-              onClick={() => actions.setSelectedSources(gulfSelected ? [] : gulfSources)}
-              type="button"
-            >
-              Gulf sources
-            </button>
-            <button
-              className={boardsSelected ? "secondaryButton selected" : "secondaryButton"}
-              onClick={() => actions.setSelectedSources(boardsSelected ? [] : companyBoardSources)}
-              type="button"
-            >
-              Company boards
-            </button>
-          </div>
+          <Badge tone="info">{selectedSources.length} selected</Badge>
         </div>
-
         <div className="sourceGrid">
-          {platformOptions.map((option) => (
-            <label className="sourceCheck" key={option.value}>
-              <input
-                checked={state.selectedSources.includes(option.value)}
-                onChange={() => actions.toggleSource(option.value)}
-                type="checkbox"
-              />
-              <span>{option.label}</span>
-              <small>{option.group}</small>
+          {SOURCE_OPTIONS.map(([source, label, status]) => (
+            <label className="sourceCheck" key={source}>
+              <input checked={selectedSources.includes(source)} onChange={() => toggleSource(source)} type="checkbox" />
+              <span>{label}</span>
+              <small>{status}</small>
             </label>
           ))}
         </div>
-
-        {state.sourceWarnings.length ? <WarningList warnings={state.sourceWarnings.map(warningText)} /> : null}
-
-        <div className="findFooter">
-          <div>
-            <strong>{state.selectedSources.length} sources selected</strong>
-            <span>{state.postedWithin ? `Posted within ${state.postedWithin} days` : "Any posting date"}</span>
-          </div>
-          <button
-            className="primaryButton"
-            disabled={state.isDiscovering || !state.query.trim() || state.selectedSources.length === 0}
-            onClick={actions.discoverJobs}
-            type="button"
-          >
-            {state.isDiscovering ? <Loader2 className="spin" size={17} /> : <SlidersHorizontal size={17} />}
-            {state.isDiscovering ? "Finding jobs..." : "Find Jobs"}
-          </button>
-        </div>
-      </Panel>
-
-      <section className="dashboardGrid">
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Search summary</p>
-              <h2>What happens next</h2>
-            </div>
-          </div>
-          <div className="activityList">
-            <Activity label="Raw scan" value="Up to 50 public jobs" />
-            <Activity label="Save threshold" value="60+ match score" />
-            <Activity label="Saved queue" value="Maximum 10 jobs" />
-            <Activity label="Auto apply" value="Never" />
-          </div>
-        </Panel>
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Latest result</p>
-              <h2>{state.lastSearchSummary || "No search this session"}</h2>
-            </div>
-          </div>
-          <CompactJobList jobs={state.topMatches.slice(0, 3)} emptyTitle="No saved jobs yet" emptyText="Run discovery to fill the review queue." onSelect={actions.chooseJob} />
-        </Panel>
       </section>
     </div>
   );
 }
 
 function ReviewQueueView({
-  state,
-  actions,
-  mode,
+  activeView,
+  applications,
+  isLoading,
+  queueSearch,
+  selectedApplication,
+  selectedId,
+  setActiveView,
+  setPendingRemove,
+  setQueueSearch,
+  setSelectedId,
+  setSortKey,
+  setSourceFilter,
+  setStatusFilter,
+  sortKey,
+  sourceFilter,
+  stats,
+  statusFilter,
+  updateStatus,
 }: {
-  state: AppState;
-  actions: AppActions;
-  mode: "queue" | "top";
+  activeView: View;
+  applications: Application[];
+  isLoading: boolean;
+  queueSearch: string;
+  selectedApplication: Application | null;
+  selectedId: string;
+  setActiveView: (view: View) => void;
+  setPendingRemove: (application: Application) => void;
+  setQueueSearch: (value: string) => void;
+  setSelectedId: (value: string) => void;
+  setSortKey: (value: string) => void;
+  setSourceFilter: (value: string) => void;
+  setStatusFilter: (value: "all" | Status) => void;
+  sortKey: string;
+  sourceFilter: string;
+  stats: ReturnType<typeof queueStats>;
+  statusFilter: "all" | Status;
+  updateStatus: (applicationId: string, status: Status) => Promise<void>;
 }) {
-  const jobs = mode === "top" ? state.topMatches : state.filteredApplications;
-
   return (
-    <section className="reviewLayout">
-      <div className="tablePane">
-        <div className="panelHeader stickyHeader">
-          <div>
-            <p className="eyebrow">{mode === "top" ? "Highest score first" : "Review queue"}</p>
-            <h2>{mode === "top" ? "Top matches" : "Jobs waiting for your decision"}</h2>
-          </div>
-          <Filter size={18} />
-        </div>
-
-        {mode === "queue" ? (
-          <div className="tabs" role="tablist" aria-label="Filter applications by status">
-            {tabs.map((tab) => (
-              <button
-                key={tab.value}
-                className={state.activeTab === tab.value ? "tab activeTab" : "tab"}
-                onClick={() => actions.setActiveTab(tab.value)}
-                type="button"
-              >
-                {tab.label}
-                <span>{state.counts[tab.value]}</span>
-              </button>
-            ))}
-          </div>
-        ) : null}
-
-        <div className="tableTools">
-          <label>
-            Sort
-            <select value={state.sortKey} onChange={(event) => actions.setSortKey(event.target.value as SortKey)}>
-              <option value="score">Score</option>
-              <option value="title">Title</option>
-              <option value="company">Company</option>
-              <option value="status">Status</option>
-              <option value="platform">Platform</option>
-            </select>
-          </label>
-          <div className="bulkActions">
-            <span>{state.selectedIds.length} selected</span>
-            <button disabled={!state.selectedIds.length} onClick={() => actions.bulkUpdateStatus("shortlisted")} type="button">
-              Shortlist
-            </button>
-            <button disabled={!state.selectedIds.length} onClick={() => actions.bulkUpdateStatus("skipped")} type="button">
-              Skip
-            </button>
-          </div>
-        </div>
-
-        <div className="jobTable" role="table" aria-label="Job review table">
-          <div className="jobTableHead" role="row">
-            <span />
-            <span>Job Title</span>
-            <span>Company</span>
-            <span>Location</span>
-            <span>Platform</span>
-            <span>Posted</span>
-            <span>Score</span>
-            <span>Status</span>
-          </div>
-          {state.isLoading ? <SkeletonRows /> : null}
-          {!state.isLoading && jobs.length === 0 ? (
-            <EmptyState title="No jobs here" text="Find jobs or change the status filter to continue reviewing." />
+    <section className="reviewWorkspace">
+      <div className="queueColumn">
+        <MetricStrip stats={stats} />
+        <QueueToolbar
+          queueSearch={queueSearch}
+          setActiveView={setActiveView}
+          setQueueSearch={setQueueSearch}
+          setSortKey={setSortKey}
+          setSourceFilter={setSourceFilter}
+          setStatusFilter={setStatusFilter}
+          sortKey={sortKey}
+          sourceFilter={sourceFilter}
+          statusFilter={statusFilter}
+        />
+        <div className="queueList panel">
+          {isLoading ? <SkeletonRows /> : null}
+          {!isLoading && applications.length ? (
+            applications.map((application) => (
+              <JobQueueRow
+                application={application}
+                isSelected={application.id === selectedId}
+                key={application.id}
+                onRemove={setPendingRemove}
+                onSelect={setSelectedId}
+                updateStatus={updateStatus}
+              />
+            ))
           ) : null}
-          {jobs.map((application) => (
-            <button
-              className={state.selectedApplication?.id === application.id ? "jobTableRow selectedJobRow" : "jobTableRow"}
-              key={application.id}
-              onClick={() => actions.chooseJob(application)}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown") actions.moveSelection(1);
-                if (event.key === "ArrowUp") actions.moveSelection(-1);
-              }}
-              role="row"
-              type="button"
-            >
-              <span onClick={(event) => event.stopPropagation()}>
-                <input
-                  aria-label={`Select ${application.job.title || "job"}`}
-                  checked={state.selectedIds.includes(application.id)}
-                  onChange={() => actions.toggleSelected(application.id)}
-                  type="checkbox"
-                />
-              </span>
-              <strong>{application.job.title || "Untitled role"}</strong>
-              <span>{application.job.company || "Unknown"}</span>
-              <span>{application.job.location || "Unknown"}</span>
-              <span><PlatformBadge label={application.job.platform || "Other"} /></span>
-              <span>{application.job.posted_age || "Unknown"}</span>
-              <span><ScoreBadge score={scoreOf(application)} /></span>
-              <span><StatusBadge status={application.status} /></span>
-            </button>
-          ))}
+          {!isLoading && !applications.length ? (
+            <EmptyState
+              title={activeView === "top" ? "No strong matches yet" : "No jobs in your review queue yet"}
+              text="Run a focused search using your profile to collect scored roles from selected sources."
+              primary="Find Jobs"
+              onPrimary={() => setActiveView("find")}
+            />
+          ) : null}
         </div>
       </div>
 
-      <aside className="detailPane">
-        {state.selectedApplication ? (
-          <JobDetailPanel
-            application={state.selectedApplication}
-            onRemove={actions.removeApplication}
-            onUpdateStatus={actions.updateStatus}
-          />
-        ) : (
-          <EmptyState title="Select a job" text="Choose a row to inspect recommendation details and take action." />
-        )}
-      </aside>
+      <JobDetailPanel application={selectedApplication} onRemove={setPendingRemove} updateStatus={updateStatus} />
     </section>
   );
 }
 
-function SettingsView({ state }: { state: AppState }) {
+function MetricStrip({ stats }: { stats: ReturnType<typeof queueStats> }) {
   return (
-    <div className="pageStack">
-      <section className="dashboardGrid">
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Runtime</p>
-              <h2>Local app settings</h2>
-            </div>
-            <Settings size={20} />
-          </div>
-          <FieldGrid
-            fields={[
-              ["API base", API_BASE],
-              ["Storage", "Local SQLite"],
-              ["Auto apply", "Disabled"],
-              ["Active profile", profileMissing(state.profile) ? "Not ready" : profileName(state.profile)],
-            ]}
-          />
-        </Panel>
-        <Panel>
-          <div className="panelHeader">
-            <div>
-              <p className="eyebrow">Workflow rules</p>
-              <h2>Human approval stays required</h2>
-            </div>
-            <ShieldCheck size={20} />
-          </div>
-          <div className="activityList">
-            <Activity label="85-100" value="Shortlisted by collector" />
-            <Activity label="60-84" value="Needs review" />
-            <Activity label="<60" value="Skipped/not saved by default" />
-            <Activity label="Applied" value="Manual only" />
-          </div>
-        </Panel>
-      </section>
+    <div className="metricStrip">
+      <MetricCard label="Top matches" value={stats.top} />
+      <MetricCard label="Needs review" value={stats.needsReview} />
+      <MetricCard label="Shortlisted" value={stats.shortlisted} />
+      <MetricCard label="Applied" value={stats.applied} />
+      <MetricCard label="Source warnings" value={stats.warnings} />
     </div>
+  );
+}
+
+function QueueToolbar({
+  queueSearch,
+  setActiveView,
+  setQueueSearch,
+  setSortKey,
+  setSourceFilter,
+  setStatusFilter,
+  sortKey,
+  sourceFilter,
+  statusFilter,
+}: {
+  queueSearch: string;
+  setActiveView: (view: View) => void;
+  setQueueSearch: (value: string) => void;
+  setSortKey: (value: string) => void;
+  setSourceFilter: (value: string) => void;
+  setStatusFilter: (value: "all" | Status) => void;
+  sortKey: string;
+  sourceFilter: string;
+  statusFilter: "all" | Status;
+}) {
+  return (
+    <div className="queueToolbar panel">
+      <label className="searchField">
+        <Search size={16} />
+        <input placeholder="Search within results" value={queueSearch} onChange={(event) => setQueueSearch(event.target.value)} />
+      </label>
+      <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as "all" | Status)}>
+        <option value="all">All statuses</option>
+        <option value="shortlisted">Shortlisted</option>
+        <option value="needs_review">Needs Review</option>
+        <option value="applied">Applied</option>
+        <option value="skipped">Skipped</option>
+      </select>
+      <select value={sourceFilter} onChange={(event) => setSourceFilter(event.target.value)}>
+        <option value="all">All sources</option>
+        {SOURCE_OPTIONS.map(([, label]) => (
+          <option key={label} value={label}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <select value={sortKey} onChange={(event) => setSortKey(event.target.value)}>
+        <option value="score">Sort by score</option>
+        <option value="date">Sort by posted date</option>
+        <option value="company">Sort by company</option>
+      </select>
+      <button className="secondaryButton" onClick={() => setActiveView("find")} type="button">
+        <SlidersHorizontal size={15} />
+        Find Jobs
+      </button>
+    </div>
+  );
+}
+
+function JobQueueRow({
+  application,
+  isSelected,
+  onRemove,
+  onSelect,
+  updateStatus,
+}: {
+  application: Application;
+  isSelected: boolean;
+  onRemove: (application: Application) => void;
+  onSelect: (applicationId: string) => void;
+  updateStatus: (applicationId: string, status: Status) => Promise<void>;
+}) {
+  const score = scoreOf(application);
+  return (
+    <button className={isSelected ? "queueRow selected" : "queueRow"} onClick={() => onSelect(application.id)} type="button">
+      <div>
+        <strong>{application.job.title || "Untitled role"}</strong>
+        <span>{application.job.company || "Unknown company"}</span>
+      </div>
+      <span>{application.job.location || "Unknown"}</span>
+      <PlatformBadge label={application.job.platform || "Other"} />
+      <span>{application.job.posted_age || "Unknown"}</span>
+      <ScoreBadge score={score} />
+      <select
+        aria-label="Update status"
+        onClick={(event) => event.stopPropagation()}
+        onChange={(event) => void updateStatus(application.id, event.target.value as Status)}
+        value={application.status}
+      >
+        <option value="shortlisted">Shortlisted</option>
+        <option value="needs_review">Needs Review</option>
+        <option value="applied">Applied</option>
+        <option value="skipped">Skipped</option>
+      </select>
+      <button
+        className="iconDanger"
+        onClick={(event) => {
+          event.stopPropagation();
+          onRemove(application);
+        }}
+        type="button"
+      >
+        <Trash2 size={15} />
+      </button>
+    </button>
   );
 }
 
 function JobDetailPanel({
   application,
   onRemove,
-  onUpdateStatus,
+  updateStatus,
 }: {
-  application: Application;
-  onRemove: (applicationId: string) => Promise<void>;
-  onUpdateStatus: (applicationId: string, status: Status) => Promise<void>;
+  application: Application | null;
+  onRemove: (application: Application) => void;
+  updateStatus: (applicationId: string, status: Status) => Promise<void>;
 }) {
-  const matchedGroups = application.match.matched_skill_groups ?? {};
-  const matchedSkills = application.match.matched_skills ?? [];
+  if (!application) {
+    return (
+      <aside className="detailPanel panel">
+        <EmptyState title="Select a job" text="Choose a row to inspect match reasons and next actions." />
+      </aside>
+    );
+  }
+
+  const score = scoreOf(application);
+  const matchedSkills = application.match.matched_skills ?? flattenGroups(application.match.matched_skill_groups);
   const missingSkills = application.match.missing_skills ?? [];
+  const matchedRole = (application.match.matched_roles ?? [])[0] || "Inferred from description";
 
   return (
-    <article className="details">
-      <div className="detailsHeader">
+    <aside className="detailPanel panel">
+      <div className="detailHeader">
         <div>
-          <div className="detailMeta">
-            <span>{application.id}</span>
-            <StatusBadge status={application.status} />
-            <PlatformBadge label={application.job.platform || "Other"} />
-          </div>
+          <span>{application.id}</span>
           <h2>{application.job.title || "Untitled role"}</h2>
-          <p>
-            {application.job.company || "Unknown company"} · {application.job.location || "Unknown location"}
-          </p>
+          <p>{application.job.company || "Unknown company"} · {application.job.location || "Unknown location"}</p>
         </div>
-        <ScoreBadge score={scoreOf(application)} large />
+        <PlatformBadge label={application.job.platform || "Other"} />
       </div>
 
-      <section className="recommendation">
-        <div>
-          <p className="eyebrow">AI recommendation</p>
-          <h3>{scoreOf(application) >= 85 ? "Strong fit" : scoreOf(application) >= 60 ? "Worth reviewing" : "Low fit"}</h3>
-        </div>
-        <p>{application.match.reason || "No reason available."}</p>
+      <div className={`scoreBlock ${scoreTone(score)}`}>
+        <span>Match score</span>
+        <strong>{score}%</strong>
+        <small>{scoreLabel(score)}</small>
+      </div>
+
+      <div className="evidenceList">
+        <span>Matches role: {matchedRole}</span>
+        <span>{matchedSkills.length} matched skills found</span>
+        <span>Location: {application.job.location || "Not listed"}</span>
+      </div>
+
+      <section className="detailSection">
+        <h3>Why recommended</h3>
+        <p>{application.match.reason || "No recommendation reason returned yet."}</p>
       </section>
 
-      <div className="actions" aria-label="Manual application status actions">
-        <StatusAction label="Shortlist" status="shortlisted" currentStatus={application.status} applicationId={application.id} onUpdateStatus={onUpdateStatus} />
-        <StatusAction label="Needs Review" status="needs_review" currentStatus={application.status} applicationId={application.id} onUpdateStatus={onUpdateStatus} />
-        <StatusAction label="Mark Applied" status="applied" currentStatus={application.status} applicationId={application.id} onUpdateStatus={onUpdateStatus} />
-        <StatusAction label="Skip" status="skipped" currentStatus={application.status} applicationId={application.id} onUpdateStatus={onUpdateStatus} />
-        <button className="dangerButton" onClick={() => onRemove(application.id)} type="button">
-          <Trash2 size={16} />
+      <section className="detailSection">
+        <h3>Matched skills</h3>
+        <ChipList items={matchedSkills.slice(0, 18)} />
+      </section>
+
+      <section className="detailSection">
+        <h3>Missing skills</h3>
+        <ChipList items={missingSkills} neutral />
+      </section>
+
+      <div className="detailActions">
+        <button className="primaryButton" onClick={() => void updateStatus(application.id, "shortlisted")} type="button">
+          Shortlist
+        </button>
+        <button className="secondaryButton" onClick={() => void updateStatus(application.id, "needs_review")} type="button">
+          Needs Review
+        </button>
+        <button className="secondaryButton" onClick={() => void updateStatus(application.id, "applied")} type="button">
+          Mark Applied
+        </button>
+        <button className="ghostDanger" onClick={() => void updateStatus(application.id, "skipped")} type="button">
+          Skip
+        </button>
+        <button className="ghostDanger" onClick={() => onRemove(application)} type="button">
           Remove
         </button>
+        {application.job.link ? (
+          <a className="secondaryButton" href={application.job.link} target="_blank" rel="noreferrer">
+            <ExternalLink size={15} />
+            Open Job Post
+          </a>
+        ) : null}
       </div>
-
-      {application.job.link ? (
-        <a className="jobLink" href={application.job.link} target="_blank" rel="noreferrer">
-          <ExternalLink size={16} />
-          Open job post
-        </a>
-      ) : null}
-
-      <FieldGrid
-        fields={[
-          ["Platform", application.job.platform || "Other"],
-          ["Posted", application.job.posted_age || "Unknown"],
-          ["Salary", application.job.salary || "Not listed"],
-          ["Matched role", (application.match.matched_roles ?? []).join(", ") || "Inferred from skills"],
-        ]}
-      />
-
-      <section className="detailSection">
-        <h3>Matched skill groups</h3>
-        <div className="groupList">
-          {Object.entries(matchedGroups).map(([group, skills]) => (
-            <div key={group} className="skillGroup">
-              <strong>{group}</strong>
-              <span>{skills.join(", ")}</span>
-            </div>
-          ))}
-          {Object.keys(matchedGroups).length === 0 ? <p className="muted">No matched groups returned.</p> : null}
-        </div>
-      </section>
-
-      <section className="detailSection">
-        <h3>Skill check</h3>
-        <div className="chips">
-          {matchedSkills.slice(0, 16).map((skill) => (
-            <span className="chip positiveChip" key={skill}>
-              {skill}
-            </span>
-          ))}
-          {missingSkills.map((skill) => (
-            <span className="chip warningChip" key={skill}>
-              Missing: {skill}
-            </span>
-          ))}
-          {!matchedSkills.length && !missingSkills.length ? <span className="muted">No skill details returned.</span> : null}
-        </div>
-      </section>
-    </article>
+    </aside>
   );
 }
 
-function StatusAction({
-  label,
-  status,
-  currentStatus,
-  applicationId,
-  onUpdateStatus,
-}: {
-  label: string;
-  status: Status;
-  currentStatus: Status;
-  applicationId: string;
-  onUpdateStatus: (applicationId: string, status: Status) => Promise<void>;
-}) {
-  const Icon = statusIcons[status];
+function SettingsView({ apiBase, completeness, hasProfile }: { apiBase: string; completeness: number; hasProfile: boolean }) {
   return (
-    <button
-      className={currentStatus === status ? "actionButton activeAction" : "actionButton"}
-      disabled={currentStatus === status}
-      onClick={() => onUpdateStatus(applicationId, status)}
-      type="button"
-    >
-      <Icon size={16} />
-      {label}
-    </button>
+    <section className="settingsGrid">
+      <div className="panel">
+        <p className="eyebrow">Runtime</p>
+        <h2>Local app settings</h2>
+        <div className="statusList">
+          <InfoRow label="API base" value={apiBase} />
+          <InfoRow label="Storage" value="Local SQLite" />
+          <InfoRow label="Auto apply" value="Disabled" />
+          <InfoRow label="Profile" value={hasProfile ? `${completeness}% complete` : "Not ready"} />
+        </div>
+      </div>
+      <div className="panel">
+        <p className="eyebrow">Workflow rules</p>
+        <h2>Human approval stays required</h2>
+        <div className="statusList">
+          <InfoRow label="85-100" value="Strong match / shortlist" />
+          <InfoRow label="60-84" value="Needs review" />
+          <InfoRow label="<60" value="Skipped or hidden" />
+          <InfoRow label="Applied" value="Manual only" />
+        </div>
+      </div>
+    </section>
   );
 }
 
-function MetricCard({
-  label,
-  value,
-  icon: Icon,
-  accent,
+function ConfirmRemovePopover({
+  application,
+  onCancel,
+  onRemove,
 }: {
-  label: string;
-  value: string | number;
-  icon: LucideIcon;
-  accent: "blue" | "emerald" | "amber" | "slate";
+  application: Application;
+  onCancel: () => void;
+  onRemove: () => void;
 }) {
   return (
-    <div className={`metricCard ${accent}`}>
-      <Icon size={18} />
+    <div className="modalBackdrop" onClick={onCancel} role="dialog" aria-modal="true" aria-label="Remove job confirmation">
+      <section className="confirmPopover" onClick={(event) => event.stopPropagation()}>
+        <Trash2 size={20} />
+        <h2>Remove this job from the queue?</h2>
+        <p>{application.job.title || "This job"} will be removed from saved matches.</p>
+        <div>
+          <button className="secondaryButton" onClick={onCancel} type="button">
+            Cancel
+          </button>
+          <button className="dangerButton" onClick={onRemove} type="button">
+            Remove
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function Alert({ tone, title, message }: { tone: "warning" | "danger" | "info"; title: string; message: string }) {
+  return (
+    <div className={`alert ${tone}`}>
+      <AlertTriangle size={18} />
+      <div>
+        <strong>{title}</strong>
+        <span>{message}</span>
+      </div>
+    </div>
+  );
+}
+
+function MetricCard({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="metricCard">
       <span>{label}</span>
       <strong>{value}</strong>
     </div>
   );
 }
 
-function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <section className={`panel ${className}`}>{children}</section>;
+function Badge({ children, tone }: { children: React.ReactNode; tone: "success" | "warning" | "info" | "neutral" }) {
+  return <span className={`badge ${tone}`}>{children}</span>;
 }
 
-function StatusBadge({ status }: { status: Status }) {
-  const Icon = statusIcons[status];
-  return (
-    <span className={`statusBadge ${status}`}>
-      <Icon size={13} />
-      {statusCopy[status]}
-    </span>
-  );
-}
-
-function ScoreBadge({ score, large = false }: { score: number; large?: boolean }) {
-  return (
-    <span className={large ? "scoreBadge largeScore" : "scoreBadge"}>
-      <strong>{score}</strong>
-      <small>/100</small>
-    </span>
-  );
+function ScoreBadge({ score }: { score: number }) {
+  return <span className={`scoreBadge ${scoreTone(score)}`}>{score}%</span>;
 }
 
 function PlatformBadge({ label }: { label: string }) {
   return <span className="platformBadge">{label}</span>;
 }
 
-function Progress({ value, label }: { value: number; label: string }) {
+function InfoTile({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="progressBlock">
-      <div>
-        <span>{label}</span>
-        <strong>{value}%</strong>
+    <div className="infoTile">
+      <Icon size={17} />
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="infoRow">
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function ProfileSection({ title, items }: { title: string; items: string[] }) {
+  return (
+    <div className="profileStrip">
+      <strong>{title}</strong>
+      <div className="chipLine">
+        {items.length ? items.map((item) => <span key={item}>{item}</span>) : <em>Not extracted yet</em>}
       </div>
-      <div className="progressTrack">
-        <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
-      </div>
     </div>
   );
 }
 
-function WarningList({ warnings }: { warnings: string[] }) {
-  return (
-    <div className="warningList">
-      {warnings.map((warning) => (
-        <div className="warningItem" key={warning}>
-          <AlertTriangle size={16} />
-          <span>{warning}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function ErrorBanner({ message }: { message: string }) {
-  return (
-    <div className="errorBanner">
-      <AlertTriangle size={16} />
-      {message}
-    </div>
-  );
-}
-
-function EmptyState({ title, text }: { title: string; text: string }) {
+function EmptyState({ title, text, primary, onPrimary }: { title: string; text: string; primary?: string; onPrimary?: () => void }) {
   return (
     <div className="emptyState">
-      <Search size={18} />
+      <Search size={22} />
       <strong>{title}</strong>
       <span>{text}</span>
+      {primary && onPrimary ? (
+        <button className="primaryButton" onClick={onPrimary} type="button">
+          {primary}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -1340,138 +1056,187 @@ function SkeletonRows() {
   );
 }
 
-function CompactJobList({
-  jobs,
-  emptyTitle,
-  emptyText,
-  onSelect,
+function ProfileDetailsModal({
+  contact,
+  profile,
+  sourceFilename,
+  updatedAt,
+  onClose,
 }: {
-  jobs: Application[];
-  emptyTitle: string;
-  emptyText: string;
-  onSelect: (application: Application) => void;
+  contact: Contact;
+  profile: Record<string, unknown>;
+  sourceFilename?: string | null;
+  updatedAt?: string | null;
+  onClose: () => void;
 }) {
-  if (!jobs.length) return <EmptyState title={emptyTitle} text={emptyText} />;
   return (
-    <div className="compactJobList">
-      {jobs.map((application) => (
-        <button className="compactJob" key={application.id} onClick={() => onSelect(application)} type="button">
-          <ScoreBadge score={scoreOf(application)} />
-          <span>
-            <strong>{application.job.title || "Untitled role"}</strong>
-            <small>{application.job.company || "Unknown"} · {application.job.location || "Unknown"}</small>
-          </span>
-          <StatusBadge status={application.status} />
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function Activity({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="activityRow">
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
-function FieldGrid({ fields }: { fields: Array<[string, string]> }) {
-  return (
-    <dl className="fieldGrid">
-      {fields.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
+    <div className="modalBackdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="Full profile details">
+      <section className="profileModal" onClick={(event) => event.stopPropagation()}>
+        <div className="modalHeader">
+          <div>
+            <p className="eyebrow">Full candidate profile</p>
+            <h2>{String(profile.name || "Candidate")}</h2>
+            <span>{sourceFilename || "Uploaded resume"} {updatedAt ? `- ${formatDate(updatedAt)}` : ""}</span>
+          </div>
+          <button className="modalClose" onClick={onClose} type="button" aria-label="Close details">
+            <X size={20} />
+          </button>
         </div>
-      ))}
-    </dl>
+
+        <div className="modalGrid">
+          <DetailBlock title="Contact">
+            <DetailLine icon={Mail} label="Email" value={contact.email} />
+            <DetailLine icon={Phone} label="Phone" value={contact.phone} />
+            <DetailLine icon={Linkedin} label="LinkedIn" value={contact.linkedin} />
+            <DetailLine icon={Github} label="GitHub" value={contact.github} />
+            <DetailLine icon={Globe} label="Website" value={contact.website} />
+            <DetailLine icon={MapPin} label="Address" value={contact.address} />
+          </DetailBlock>
+
+          <DetailBlock title="Summary">
+            <p>{String(profile.summary || "No summary extracted.")}</p>
+          </DetailBlock>
+
+          <DetailBlock title="Target roles">
+            <ChipList items={profileList(profile, "target_roles")} />
+          </DetailBlock>
+
+          <DetailBlock title="Locations">
+            <ChipList items={profileList(profile, "locations")} />
+          </DetailBlock>
+
+          <DetailBlock title="Skills" variant="wide">
+            <ChipList items={profileSkills(profile)} />
+          </DetailBlock>
+
+          <DetailBlock title="Languages" variant="compact">
+            <ChipList items={profileList(profile, "languages")} icon={Languages} compact />
+          </DetailBlock>
+        </div>
+      </section>
+    </div>
   );
 }
 
-function ProfileSection({
-  title,
-  items,
-  tone,
-}: {
-  title: string;
-  items: string[];
-  tone: "blue" | "emerald" | "slate";
-}) {
+function DetailBlock({ title, children, variant }: { title: string; children: React.ReactNode; variant?: "wide" | "compact" }) {
   return (
-    <section className="profileSection">
+    <section className={variant ? `detailBlock ${variant}` : "detailBlock"}>
       <h3>{title}</h3>
-      <div className="chips">
-        {items.length ? (
-          items.slice(0, 18).map((item) => (
-            <span className={`chip ${tone}Chip`} key={item}>
-              {item}
-            </span>
-          ))
-        ) : (
-          <span className="muted">Not extracted yet</span>
-        )}
-      </div>
+      {children}
     </section>
   );
 }
 
-function compareApplications(a: Application, b: Application, sortKey: SortKey) {
-  if (sortKey === "score") return scoreOf(b) - scoreOf(a);
-  if (sortKey === "status") return a.status.localeCompare(b.status);
-  const valueA = String(a.job[sortKey] ?? "");
-  const valueB = String(b.job[sortKey] ?? "");
-  return valueA.localeCompare(valueB);
+function DetailLine({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string | null }) {
+  return (
+    <div className="detailLine">
+      <Icon size={16} />
+      <span>{label}</span>
+      <strong>{value || "Not found"}</strong>
+    </div>
+  );
+}
+
+function ChipList({ items, icon: Icon, compact = false, neutral = false }: { items: string[]; icon?: LucideIcon; compact?: boolean; neutral?: boolean }) {
+  if (!items.length) return <p className="mutedText">Not extracted yet.</p>;
+  return (
+    <div className={`${compact ? "modalChips compactChips" : "modalChips"} ${neutral ? "neutralChips" : ""}`}>
+      {items.map((item) => (
+        <span key={item}>{Icon ? <Icon size={13} /> : null}{item}</span>
+      ))}
+    </div>
+  );
+}
+
+function filterApplications(
+  applications: Application[],
+  options: {
+    activeView: View;
+    query: string;
+    statusFilter: "all" | Status;
+    sourceFilter: string;
+    sortKey: string;
+  },
+) {
+  const query = options.query.trim().toLowerCase();
+  return applications
+    .filter((application) => {
+      if (options.activeView === "top" && (scoreOf(application) < 85 || application.status === "skipped" || application.status === "applied")) return false;
+      if (options.statusFilter !== "all" && application.status !== options.statusFilter) return false;
+      if (options.sourceFilter !== "all" && (application.job.platform || "Other") !== options.sourceFilter) return false;
+      if (!query) return true;
+      const haystack = `${application.job.title ?? ""} ${application.job.company ?? ""} ${application.job.location ?? ""} ${application.job.platform ?? ""}`.toLowerCase();
+      return haystack.includes(query);
+    })
+    .sort((a, b) => {
+      if (options.sortKey === "company") return String(a.job.company || "").localeCompare(String(b.job.company || ""));
+      if (options.sortKey === "date") return String(b.job.posted_at || b.job.posted_age || "").localeCompare(String(a.job.posted_at || a.job.posted_age || ""));
+      return scoreOf(b) - scoreOf(a);
+    });
+}
+
+function queueStats(applications: Application[]) {
+  return {
+    top: applications.filter((item) => scoreOf(item) >= 85).length,
+    needsReview: applications.filter((item) => item.status === "needs_review").length,
+    shortlisted: applications.filter((item) => item.status === "shortlisted").length,
+    applied: applications.filter((item) => item.status === "applied").length,
+    warnings: 0,
+  };
+}
+
+function profileCompleteness(profile: Record<string, unknown>, contact: Contact) {
+  const checks = [
+    Boolean(profile.name),
+    Boolean(profile.summary),
+    profileList(profile, "target_roles").length > 0,
+    profileList(profile, "locations").length > 0,
+    profileSkills(profile).length > 0,
+    Number(profile.years_experience ?? 0) > 0,
+    Boolean(contact.email || contact.phone || contact.linkedin),
+  ];
+  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+}
+
+function profileList(profile: Record<string, unknown>, key: string) {
+  const value = profile[key];
+  return Array.isArray(value) ? value.map(String).filter(Boolean) : [];
+}
+
+function profileSkills(profile: Record<string, unknown>) {
+  const flat = profileList(profile, "skills");
+  const groups = profile.skill_groups;
+  if (!groups || typeof groups !== "object" || Array.isArray(groups)) return flat;
+  const grouped = Object.values(groups as Record<string, unknown>)
+    .flatMap((value) => (Array.isArray(value) ? value.map(String) : []))
+    .filter(Boolean);
+  return Array.from(new Set([...flat, ...grouped]));
+}
+
+function flattenGroups(groups?: Record<string, string[]>) {
+  if (!groups) return [];
+  return Array.from(new Set(Object.values(groups).flat()));
 }
 
 function scoreOf(application: Application) {
   return application.match.score ?? 0;
 }
 
-function warningText(warning: SourceWarning) {
-  if (typeof warning === "string") return warning;
-  if (warning.source && warning.message) return `${warning.source}: ${warning.message}`;
-  return warning.message || "Source warning";
+function scoreTone(score: number) {
+  if (score >= 85) return "strong";
+  if (score >= 70) return "good";
+  if (score >= 50) return "possible";
+  return "weak";
 }
 
-function profileName(profile: ProfileResponse | null) {
-  return String(profile?.profile?.name || "No active profile");
-}
-
-function profileMissing(profile: ProfileResponse | null) {
-  return Boolean(profile?.fallback || profile?.profile_required || !profile?.profile?.name);
-}
-
-function profileList(profile: ProfileResponse | null, key: string) {
-  const value = profile?.profile?.[key];
-  return Array.isArray(value) ? value.map(String) : [];
-}
-
-function profileSkillGroups(profile: ProfileResponse | null) {
-  const groups = profile?.profile?.skill_groups;
-  if (!groups || typeof groups !== "object" || Array.isArray(groups)) return {};
-  return Object.entries(groups as Record<string, unknown>).reduce<Record<string, string[]>>((acc, [key, value]) => {
-    acc[key] = Array.isArray(value) ? value.map(String) : [];
-    return acc;
-  }, {});
-}
-
-function profileCompletion(profile: ProfileResponse | null) {
-  if (profileMissing(profile)) return 0;
-  const checks = [
-    Boolean(profile?.profile?.name),
-    Boolean(profile?.profile?.summary),
-    profileList(profile, "target_roles").length > 0,
-    profileList(profile, "locations").length > 0,
-    Object.keys(profileSkillGroups(profile)).length > 0,
-    Number(profile?.profile?.years_experience ?? 0) > 0,
-  ];
-  return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+function scoreLabel(score: number) {
+  if (score >= 85) return "Strong match";
+  if (score >= 70) return "Good match";
+  if (score >= 50) return "Possible match";
+  return "Weak match";
 }
 
 function formatDate(value: string) {
-  if (!value) return "unknown";
   return new Intl.DateTimeFormat(undefined, {
     month: "short",
     day: "numeric",
@@ -1480,7 +1245,7 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-function initials(name: string) {
-  const parts = name.split(" ").filter(Boolean);
-  return (parts[0]?.[0] ?? "J") + (parts[1]?.[0] ?? "");
+function warningText(warning: string | { source?: string; message?: string; url?: string }) {
+  if (typeof warning === "string") return warning;
+  return `${warning.source ? `${warning.source}: ` : ""}${warning.message ?? "Source warning"}`;
 }

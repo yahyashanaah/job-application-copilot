@@ -173,7 +173,7 @@ class ProfileApiTest(unittest.TestCase):
         self.assertEqual(response.json()["profile"]["name"], "")
         self.assertEqual(response.json()["profile"]["target_roles"], [])
 
-    def test_patch_profile_saves_public_profile_without_private_contact(self):
+    def test_patch_profile_saves_public_profile_and_contact_for_profile_screen(self):
         response = self.client.patch(
             "/profile",
             json={
@@ -189,7 +189,7 @@ class ProfileApiTest(unittest.TestCase):
         payload = response.json()
         self.assertEqual(payload["profile"]["name"], "Test Candidate")
         self.assertNotIn("email", payload["profile"])
-        self.assertNotIn("private@example.com", response.text)
+        self.assertEqual(payload["private_contact"]["email"], "private@example.com")
 
     def test_resume_upload_saves_profile_and_deletes_temp_file(self):
         seen_paths: list[Path] = []
@@ -215,7 +215,7 @@ class ProfileApiTest(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["profile"]["name"], "Test Candidate")
-        self.assertNotIn("private@example.com", response.text)
+        self.assertEqual(response.json()["private_contact"]["email"], "private@example.com")
         self.assertTrue(seen_paths)
         self.assertFalse(seen_paths[0].exists())
 

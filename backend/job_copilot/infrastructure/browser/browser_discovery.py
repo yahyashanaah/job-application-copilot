@@ -44,7 +44,29 @@ def fetch_with_browser(url: str, source: str, timeout: int = 30000) -> BrowserFe
                     ),
                     extra_http_headers={"Accept-Language": "en-US,en;q=0.9"},
                 )
-                page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+                page.route(
+                    "**/*",
+                    lambda route: route.abort()
+                    if route.request.resource_type in {"image", "media", "font"}
+                    else route.continue_(),
+                )
+                try:
+                    page.goto(url, wait_until="domcontentloaded", timeout=timeout)
+                except PlaywrightTimeoutError:
+                    page_html = page.content()
+                    if page_html and len(page_html.strip()) > 200:
+                        lowered = page_html.lower()
+                        if any(signal in lowered for signal in SECURITY_SIGNALS):
+                            return BrowserFetchResult(
+                                html="",
+                                warning={
+                                    "source": source,
+                                    "message": f"{source} showed a security check.",
+                                    "url": url,
+                                },
+                            )
+                        return BrowserFetchResult(html=page_html)
+                    raise
                 page.wait_for_timeout(2500)
                 page_html = page.content()
             finally:

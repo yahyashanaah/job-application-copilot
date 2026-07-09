@@ -56,7 +56,14 @@ SECURITY_SIGNALS = (
     "access denied",
     "are you a human",
 )
-BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK = {"indeed", "naukrigulf", "tanqeeb", "forasna"}
+BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK = {
+    "indeed",
+    "naukrigulf",
+    "bayt",
+    "gulftalent",
+    "tanqeeb",
+    "forasna",
+}
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36"
@@ -541,7 +548,7 @@ def _fetch_with_browser_and_parse(
     posted_within_days: int | None,
 ) -> SourceResult:
     label = SOURCE_LABELS[source]
-    browser_result = fetch_with_browser(source_url, label, timeout=45000 if source == "naukrigulf" else 30000)
+    browser_result = fetch_with_browser(source_url, label, timeout=_browser_timeout(source))
     if browser_result.warning:
         return SourceResult(source=source, source_url=source_url, jobs=[], warning=browser_result.warning)
     if _looks_like_security_page(browser_result.html):
@@ -701,7 +708,13 @@ def _headers() -> dict[str, str]:
 
 
 def _request_timeout(source: str) -> int:
-    return 15 if source == "naukrigulf" else 15
+    return 10 if source in BROKEN_HTML_SOURCES_WITH_BROWSER_FALLBACK else 15
+
+
+def _browser_timeout(source: str) -> int:
+    if source == "naukrigulf":
+        return 30000
+    return 25000
 
 
 def _looks_like_security_page(page_html: str) -> bool:

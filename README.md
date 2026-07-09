@@ -133,7 +133,17 @@ LLM_RESUME_MODEL=deepseek-chat
 
 If `LLM_API_KEY` is missing, the app saves a basic fallback profile from extracted text and shows a warning.
 
-Image resumes use OCR first. OCR requires Pillow, pytesseract, and a local Tesseract installation; if missing, the upload is accepted but returns a clear warning.
+Image resumes use OCR first. OCR needs two things:
+
+```powershell
+pip install -r backend/requirements.txt
+```
+
+And a local Tesseract OCR engine installed on Windows. If Tesseract is not on `PATH`, set this in `backend/.env`:
+
+```env
+TESSERACT_CMD=C:\Program Files\Tesseract-OCR\tesseract.exe
+```
 
 Collect top jobs from pasted/exported job files:
 

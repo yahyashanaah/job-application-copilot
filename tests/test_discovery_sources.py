@@ -136,8 +136,56 @@ class DiscoverySourceParserTest(unittest.TestCase):
         browser_fetch.assert_any_call(
             "https://ae.indeed.com/jobs?q=AI+Engineer&l=Dubai",
             "Indeed",
-            timeout=30000,
+            timeout=25000,
         )
+
+    def test_bayt_403_triggers_browser_fallback(self):
+        response = Mock(status_code=403, text="Access denied")
+        html = """
+        <article class="job-card">
+          <a href="/en/uae/jobs/ai-engineer-123"><h2>AI Engineer</h2></a>
+          <span class="company">Gulf AI</span>
+          <span class="location">Dubai, UAE</span>
+          <span class="date">2 days ago</span>
+          <p>Python, FastAPI, RAG and AI agents.</p>
+        </article>
+        """
+
+        with patch("backend.job_copilot.infrastructure.sources.discovery_sources.requests.get", return_value=response):
+            with patch(
+                "backend.job_copilot.infrastructure.sources.discovery_sources.fetch_with_browser",
+                return_value=BrowserFetchResult(html=html),
+            ) as browser_fetch:
+                result = fetch_source_jobs("bayt", "AI Engineer", "Dubai", 5, posted_within_days=None)
+
+        self.assertEqual(result.warning, None)
+        self.assertEqual(len(result.jobs), 1)
+        self.assertEqual(result.jobs[0].platform, "Bayt")
+        browser_fetch.assert_called_once()
+
+    def test_gulftalent_403_triggers_browser_fallback(self):
+        response = Mock(status_code=403, text="Access denied")
+        html = """
+        <article class="job-card">
+          <a href="/jobs/ai-engineer-123"><h2>AI Engineer</h2></a>
+          <span class="company">Gulf AI</span>
+          <span class="location">Dubai, UAE</span>
+          <span class="date">2 days ago</span>
+          <p>Python, FastAPI, RAG and AI agents.</p>
+        </article>
+        """
+
+        with patch("backend.job_copilot.infrastructure.sources.discovery_sources.requests.get", return_value=response):
+            with patch(
+                "backend.job_copilot.infrastructure.sources.discovery_sources.fetch_with_browser",
+                return_value=BrowserFetchResult(html=html),
+            ) as browser_fetch:
+                result = fetch_source_jobs("gulftalent", "AI Engineer", "Dubai", 5, posted_within_days=None)
+
+        self.assertEqual(result.warning, None)
+        self.assertEqual(len(result.jobs), 1)
+        self.assertEqual(result.jobs[0].platform, "GulfTalent")
+        browser_fetch.assert_called_once()
 
     def test_date_filter_skips_clearly_old_jobs(self):
         response = Mock(status_code=200, text=(FIXTURES / "indeed_jobs.html").read_text(encoding="utf-8"))

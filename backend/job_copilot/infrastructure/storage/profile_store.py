@@ -141,6 +141,7 @@ def patch_active_profile(
 def public_profile_response(record: dict[str, Any]) -> dict[str, Any]:
     return {
         "profile": record["profile"],
+        "private_contact": record.get("private_contact", {}),
         "source_filename": record.get("source_filename"),
         "updated_at": record.get("updated_at"),
     }

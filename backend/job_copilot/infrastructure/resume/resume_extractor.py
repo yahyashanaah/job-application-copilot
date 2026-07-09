@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
+import shutil
+
+from backend.job_copilot.config import load_env_files
 
 
 SUPPORTED_RESUME_EXTENSIONS = {".pdf", ".docx", ".doc", ".png", ".jpg", ".jpeg"}
@@ -57,6 +61,7 @@ def _extract_docx(path: Path) -> ExtractedResumeText:
 
 
 def _extract_image(path: Path) -> ExtractedResumeText:
+    load_env_files()
     try:
         from PIL import Image
         import pytesseract
@@ -66,7 +71,24 @@ def _extract_image(path: Path) -> ExtractedResumeText:
             warnings=["Image resume accepted, but OCR dependencies are missing: install Pillow and pytesseract."],
         )
 
-    text = pytesseract.image_to_string(Image.open(path)).strip()
+    tesseract_cmd = os.environ.get("TESSERACT_CMD") or shutil.which("tesseract")
+    if not tesseract_cmd:
+        return ExtractedResumeText(
+            text="",
+            warnings=[
+                "Image resume accepted, but the Tesseract OCR engine is not installed or not on PATH. "
+                "Install Tesseract OCR for Windows, or set TESSERACT_CMD in backend/.env."
+            ],
+        )
+
+    pytesseract.pytesseract.tesseract_cmd = tesseract_cmd
+    try:
+        text = pytesseract.image_to_string(Image.open(path)).strip()
+    except Exception as error:
+        return ExtractedResumeText(
+            text="",
+            warnings=[f"OCR could not read this image resume: {error.__class__.__name__}."],
+        )
     warnings = [] if text else ["OCR did not find readable text in the image."]
     return ExtractedResumeText(text=text, warnings=warnings)
 

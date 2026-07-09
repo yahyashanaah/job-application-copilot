@@ -3,7 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "clean": "powershell -NoProfile -Command \"if (Test-Path .next) { Remove-Item .next -Recurse -Force }\"",
+    "dev": "npm run clean && npm run build && next start",
+    "next:dev": "npm run clean && next dev",
     "build": "next build",
     "lint": "next lint"
   },
