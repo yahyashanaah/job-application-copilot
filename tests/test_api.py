@@ -8,6 +8,7 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from backend.job_copilot.api import app
+from backend.job_copilot.interfaces.auth import AuthenticatedUser, current_user
 from backend.job_copilot.discover import DiscoveryRun
 from backend.job_copilot.infrastructure.resume.resume_extractor import ExtractedResumeText
 from backend.job_copilot.infrastructure.storage.profile_store import save_active_profile
@@ -31,8 +32,10 @@ class ApiTest(unittest.TestCase):
         self.previous_path = os.environ.get("JOB_COPILOT_APPLICATIONS_PATH")
         os.environ["JOB_COPILOT_APPLICATIONS_PATH"] = str(self.applications_path)
         self.client = TestClient(app)
+        app.dependency_overrides[current_user] = lambda: AuthenticatedUser(user_id="test-user")
 
     def tearDown(self):
+        app.dependency_overrides.pop(current_user, None)
         if self.previous_path is None:
             os.environ.pop("JOB_COPILOT_APPLICATIONS_PATH", None)
         else:
@@ -153,8 +156,10 @@ class ProfileApiTest(unittest.TestCase):
         os.environ["JOB_COPILOT_APPLICATIONS_PATH"] = str(self.applications_path)
         os.environ.pop("OPENAI_API_KEY", None)
         self.client = TestClient(app)
+        app.dependency_overrides[current_user] = lambda: AuthenticatedUser(user_id="test-user")
 
     def tearDown(self):
+        app.dependency_overrides.pop(current_user, None)
         if self.previous_applications_path is None:
             os.environ.pop("JOB_COPILOT_APPLICATIONS_PATH", None)
         else:

@@ -173,7 +173,7 @@ def _job(title: str, link: str) -> DiscoveredJob:
 
 
 def _profile() -> CandidateProfile:
-    profile_path = Path(__file__).resolve().parents[1] / "data" / "profile.yahya.json"
+    profile_path = Path(__file__).resolve().parent / "fixtures" / "profiles" / "candidate.profile.json"
     return CandidateProfile.from_dict(json.loads(profile_path.read_text(encoding="utf-8")))
 
 

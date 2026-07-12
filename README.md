@@ -1,8 +1,8 @@
 # Job Application Copilot
 
-Phase 1 builds the profile engine and job matcher.
+Job Application Copilot is a human-in-the-loop job discovery and review tool. It uses Supabase for authenticated user data and never applies to jobs automatically.
 
-The goal is not full auto-apply. The professional workflow is:
+The workflow is:
 
 1. Store your profile.
 2. Compare jobs against your experience.
@@ -11,8 +11,8 @@ The goal is not full auto-apply. The professional workflow is:
 
 ## Current Features
 
-- JSON profile memory
-- Real job description input from text files
+- Resume-powered candidate profiles stored in Supabase
+- Public job discovery and source-aware warnings
 - Match score out of 100
 - Matched skills
 - Matched skill groups
@@ -24,35 +24,35 @@ The goal is not full auto-apply. The professional workflow is:
 - Optional JSON CLI output
 - FastAPI application tracker API
 - Next.js jobs review dashboard
-- Local SQLite application database
-- Resume upload profile engine using OpenAI structured extraction
+- Supabase-backed saved jobs and match results
+- Resume upload profile engine using an LLM structured extraction provider
 
 ## Quick Start
 
 ```powershell
-cd work/job-application-copilot
-python -m backend.job_copilot.cli --profile data/profile.yahya.json --job data/jobs/example-job.txt
+cd C:\Users\yahya\job-application-copilot
+python -m backend.job_copilot.cli --profile tests/fixtures/profiles/candidate.profile.json --job tests/fixtures/jobs/example-job.txt
 ```
 
 Structured JSON output:
 
 ```powershell
-python -m backend.job_copilot.cli --profile data/profile.yahya.json --job data/jobs/example-job.txt --json
+python -m backend.job_copilot.cli --profile tests/fixtures/profiles/candidate.profile.json --job tests/fixtures/jobs/example-job.txt --json
 ```
 
 Save a job into your application shortlist:
 
 ```powershell
-python -m backend.job_copilot.cli --profile data/profile.yahya.json --job data/jobs/example-job.txt --save
+python -m backend.job_copilot.cli --profile tests/fixtures/profiles/candidate.profile.json --job tests/fixtures/jobs/example-job.txt --save
 ```
 
-Saved jobs now live in a local SQLite database:
+The legacy CLI writes only to a local development runtime directory:
 
 ```text
-data/applications.db
+runtime/applications.db
 ```
 
-The old `data/applications.json` file is kept only as a legacy migration/backup file. Status values are:
+The web application stores user data in Supabase. Status values are:
 
 - `shortlisted`: strong match
 - `needs_review`: possible match, read carefully
@@ -100,8 +100,7 @@ Resume processing flow:
 Upload resume
   -> extract text from PDF/DOCX/OCR image
   -> structure profile with OpenAI
-  -> save public profile in SQLite
-  -> save private contact data separately
+  -> save profile and private contact data in Supabase
   -> delete uploaded file
 ```
 
@@ -131,7 +130,7 @@ LLM_BASE_URL=https://api.deepseek.com
 LLM_RESUME_MODEL=deepseek-chat
 ```
 
-If `LLM_API_KEY` is missing, the app saves a basic fallback profile from extracted text and shows a warning.
+If the configured LLM key is missing, the app saves a basic fallback profile from extracted text and shows a warning.
 
 Image resumes use OCR first. OCR needs two things:
 
@@ -163,7 +162,7 @@ Discovery uses public pages only. Some sources may block public access and retur
 
 Collector defaults:
 
-- scans up to `50` raw jobs from `data/job_sources`
+- scans up to `50` raw jobs from the selected public sources
 - saves only jobs scoring `60+`
 - saves max `10` jobs
 - prints the top `5` matches
@@ -193,6 +192,35 @@ Open:
 
 ```text
 http://localhost:3000
+```
+
+## Docker
+
+Docker runs the frontend and FastAPI backend as separate production containers. Supabase remains the external database and authentication service.
+
+Copy the public frontend variables into the Compose environment, then build and start:
+
+```powershell
+docker compose --env-file frontend/.env.local up -d --build
+```
+
+The containers expose:
+
+```text
+Frontend: http://localhost:3000
+Backend:  http://localhost:8000/health
+```
+
+Check container health:
+
+```powershell
+docker compose --env-file frontend/.env.local ps
+```
+
+Stop the stack:
+
+```powershell
+docker compose down
 ```
 
 Run tests:
@@ -227,22 +255,14 @@ frontend/
   app/
     page.tsx
     globals.css
-data/
-  profile.yahya.json
-  profile.sample.json
-  job.sample.txt
-  job_sources/
-    linkedin-agentic-ai-engineer.txt
-    indeed-backend-ai-engineer.txt
-    company-careers-rag-engineer.txt
-  jobs/
-    example-job.txt
-  applications.db
-  applications.json
-  private/
-    contact.yahya.json
 tests/
+  fixtures/
+    profiles/candidate.profile.json
+    jobs/
+    job_sources/
   test_matcher.py
+runtime/
+  applications.db (created only by the legacy CLI)
 ```
 
 ## Next Phases

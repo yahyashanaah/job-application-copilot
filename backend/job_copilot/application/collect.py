@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from backend.job_copilot.paths import DATA_DIR
+from backend.job_copilot.paths import FIXTURES_DIR
 from backend.job_copilot.infrastructure.storage.application_store import (
     DEFAULT_APPLICATIONS_PATH,
     add_application,
@@ -17,8 +17,8 @@ from backend.job_copilot.domain.matcher import match_job
 from backend.job_copilot.domain.models import CandidateProfile, MatchResult
 
 
-DEFAULT_PROFILE_PATH = DATA_DIR / "profile.yahya.json"
-DEFAULT_SOURCE_DIR = DATA_DIR / "job_sources"
+DEFAULT_PROFILE_PATH = FIXTURES_DIR / "profiles" / "candidate.profile.json"
+DEFAULT_SOURCE_DIR = FIXTURES_DIR / "job_sources"
 DEFAULT_RAW_LIMIT = 50
 DEFAULT_MIN_SCORE = 60
 DEFAULT_SAVE_LIMIT = 10

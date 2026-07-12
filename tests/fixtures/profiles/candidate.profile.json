@@ -1,0 +1,25 @@
+{
+  "name": "Example Candidate",
+  "target_roles": [
+    "AI Engineer",
+    "Agentic AI Engineer",
+    "Backend AI Engineer",
+    "RAG Engineer"
+  ],
+  "locations": [
+    "Dubai",
+    "Abu Dhabi",
+    "Remote UAE",
+    "UAE"
+  ],
+  "years_experience": 5,
+  "summary": "Example AI engineer profile for automated tests.",
+  "skill_groups": {
+    "AI Engineering": ["RAG", "Agentic AI", "AI Agents", "LangChain", "LangGraph", "LLM", "OpenAI APIs", "pgvector", "Hybrid Search", "Semantic Search", "Embeddings", "Reranking"],
+    "Backend": ["Python", "FastAPI", "PostgreSQL", "Supabase", "Docker", "Microservices"],
+    "Frontend": ["Next.js", "React", "TypeScript"]
+  },
+  "salary_expected": null,
+  "notice_period": null,
+  "visa_status": null
+}

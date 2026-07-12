@@ -29,18 +29,11 @@ pnpm-debug.log*
 .env.*
 !.env.example
 
-# Local runtime data
-data/applications.db
-data/applications.db-*
-data/applications.sqlite
-data/applications.sqlite3
-data/applications.json
-data/private/
+# Legacy CLI runtime data
+runtime/
 
-# Local uploads / generated drafts
-data/generated/
-data/uploads/
-data/exports/
+# Local Docker environment
+.env.docker
 
 # Logs
 *.log
@@ -56,4 +49,3 @@ desktop.ini
 # Playwright
 playwright-report/
 test-results/
-

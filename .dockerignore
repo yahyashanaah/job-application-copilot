@@ -1,0 +1,15 @@
+.git
+.gitignore
+.codex
+.next
+node_modules
+frontend/.env.local
+backend/.env
+runtime
+tests
+__pycache__
+*.pyc
+*.log
+README.md
+PRD.md
+ARCHITECTURE.md

@@ -7,13 +7,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from backend.job_copilot.paths import DATA_DIR
+from backend.job_copilot.paths import RUNTIME_DIR
 from backend.job_copilot.domain.models import MatchResult
 
 
 VALID_STATUSES = ("shortlisted", "needs_review", "applied", "skipped")
-DEFAULT_APPLICATIONS_PATH = DATA_DIR / "applications.db"
-LEGACY_APPLICATIONS_JSON_PATH = DATA_DIR / "applications.json"
+DEFAULT_APPLICATIONS_PATH = RUNTIME_DIR / "applications.db"
+LEGACY_APPLICATIONS_JSON_PATH = RUNTIME_DIR / "applications.json"
 
 
 def load_applications(applications_path: Path) -> list[dict[str, Any]]:

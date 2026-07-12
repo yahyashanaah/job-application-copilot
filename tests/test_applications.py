@@ -110,7 +110,7 @@ def _application_without_id(
             "company": "Example AI SaaS Company",
             "location": "Dubai, UAE",
             "link": "https://example.com/careers/agentic-ai-engineer",
-            "source_file": "data/jobs/example-job.txt",
+            "source_file": "tests/fixtures/jobs/example-job.txt",
         },
         "match": {
             "score": 96,
