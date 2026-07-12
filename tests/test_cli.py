@@ -13,9 +13,9 @@ class CliTest(unittest.TestCase):
     def test_real_job_file_prints_human_report(self):
         result = _run_cli(
             "--profile",
-            "data/profile.yahya.json",
+            "tests/fixtures/profiles/candidate.profile.json",
             "--job",
-            "data/jobs/example-job.txt",
+            "tests/fixtures/jobs/example-job.txt",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -31,9 +31,9 @@ class CliTest(unittest.TestCase):
     def test_json_flag_prints_structured_json(self):
         result = _run_cli(
             "--profile",
-            "data/profile.yahya.json",
+            "tests/fixtures/profiles/candidate.profile.json",
             "--job",
-            "data/jobs/example-job.txt",
+            "tests/fixtures/jobs/example-job.txt",
             "--json",
         )
 
@@ -48,9 +48,9 @@ class CliTest(unittest.TestCase):
     def test_sample_job_still_runs(self):
         result = _run_cli(
             "--profile",
-            "data/profile.yahya.json",
+            "tests/fixtures/profiles/candidate.profile.json",
             "--job",
-            "data/job.sample.txt",
+            "tests/fixtures/jobs/job.sample.txt",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -63,9 +63,9 @@ class CliTest(unittest.TestCase):
 
             result = _run_cli(
                 "--profile",
-                "data/profile.yahya.json",
+                "tests/fixtures/profiles/candidate.profile.json",
                 "--job",
-                "data/jobs/example-job.txt",
+                "tests/fixtures/jobs/example-job.txt",
                 "--save",
                 "--applications",
                 str(applications_path),
@@ -85,9 +85,9 @@ class CliTest(unittest.TestCase):
 
             result = _run_cli(
                 "--profile",
-                "data/profile.yahya.json",
+                "tests/fixtures/profiles/candidate.profile.json",
                 "--job",
-                "data/jobs/example-job.txt",
+                "tests/fixtures/jobs/example-job.txt",
                 "--save",
                 "--status",
                 "applied",

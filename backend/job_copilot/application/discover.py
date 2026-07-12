@@ -5,16 +5,16 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
-from backend.job_copilot.paths import DATA_DIR
+from backend.job_copilot.paths import FIXTURES_DIR
 from backend.job_copilot.infrastructure.storage.application_store import DEFAULT_APPLICATIONS_PATH, add_application, format_application_row
 from backend.job_copilot.infrastructure.sources.discovery_sources import DEFAULT_SOURCES, DiscoveredJob, SourceResult, fetch_source_jobs
 from backend.job_copilot.domain.matcher import match_job
 from backend.job_copilot.domain.models import CandidateProfile, MatchResult
 
 
-DEFAULT_PROFILE_PATH = DATA_DIR / "profile.yahya.json"
+DEFAULT_PROFILE_PATH = FIXTURES_DIR / "profiles" / "candidate.profile.json"
 DEFAULT_RAW_LIMIT = 50
 DEFAULT_MIN_SCORE = 60
 DEFAULT_SAVE_LIMIT = 10
@@ -89,6 +89,7 @@ def discover_jobs(
     min_score: int = DEFAULT_MIN_SCORE,
     save_limit: int = DEFAULT_SAVE_LIMIT,
     posted_within_days: int | None = DEFAULT_POSTED_WITHIN_DAYS,
+    application_writer: Callable[[dict[str, Any], MatchResult, str], dict[str, Any]] | None = None,
 ) -> DiscoveryRun:
     per_source_limit = max(1, raw_limit // max(len(sources), 1))
     source_results = _fetch_sources(sources, query, location, per_source_limit, posted_within_days)
@@ -112,11 +113,15 @@ def discover_jobs(
             job=item.job,
             result=item.result,
             status=item.status,
-            application=add_application(
-                applications_path=applications_path,
-                job_metadata=item.job.metadata(),
-                result=item.result,
-                status=item.status,
+            application=(
+                application_writer(item.job.metadata(), item.result, item.status)
+                if application_writer
+                else add_application(
+                    applications_path=applications_path,
+                    job_metadata=item.job.metadata(),
+                    result=item.result,
+                    status=item.status,
+                )
             ),
         )
         for item in saveable

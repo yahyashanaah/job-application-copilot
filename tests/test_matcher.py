@@ -45,8 +45,8 @@ class MatcherTest(unittest.TestCase):
         self.assertEqual(result.experience_required, 8)
         self.assertFalse(result.experience_fit)
 
-    def test_recommends_yahya_for_rag_agentic_ai_job_in_uae(self):
-        profile = _load_yahya_profile()
+    def test_recommends_candidate_for_rag_agentic_ai_job_in_uae(self):
+        profile = _load_fixture_profile()
         job = """
         Agentic AI Engineer - Abu Dhabi, UAE.
         Build AI agents, multi-agent systems, and RAG workflows using Python, FastAPI,
@@ -65,7 +65,7 @@ class MatcherTest(unittest.TestCase):
         self.assertIn("Backend", result.matched_skill_groups)
 
     def test_pure_frontend_only_role_scores_lower(self):
-        profile = _load_yahya_profile()
+        profile = _load_fixture_profile()
         job = """
         Frontend Developer - Dubai.
         Build landing pages and UI components using React, Next.js, TypeScript,
@@ -78,8 +78,8 @@ class MatcherTest(unittest.TestCase):
         self.assertFalse(result.should_apply)
         self.assertLess(result.score, 70)
 
-    def test_yahya_skips_principal_role_requiring_too_much_experience(self):
-        profile = _load_yahya_profile()
+    def test_candidate_skips_principal_role_requiring_too_much_experience(self):
+        profile = _load_fixture_profile()
         job = """
         Principal AI Engineer - Dubai, UAE.
         Lead RAG, OpenAI, LangGraph, and FastAPI architecture.
@@ -93,7 +93,7 @@ class MatcherTest(unittest.TestCase):
         self.assertFalse(result.experience_fit)
 
     def test_matcher_output_does_not_include_private_contact_fields(self):
-        profile = _load_yahya_profile()
+        profile = _load_fixture_profile()
         job = "AI Engineer in Abu Dhabi using Python, FastAPI, RAG, OpenAI, and LangGraph."
         result_json = json.dumps(match_job(profile, job).to_dict())
 
@@ -102,8 +102,8 @@ class MatcherTest(unittest.TestCase):
         self.assertNotIn("linkedin.com/in/yahya-shanaah", result_json)
 
 
-def _load_yahya_profile() -> CandidateProfile:
-    profile_path = Path(__file__).resolve().parents[1] / "data" / "profile.yahya.json"
+def _load_fixture_profile() -> CandidateProfile:
+    profile_path = Path(__file__).resolve().parent / "fixtures" / "profiles" / "candidate.profile.json"
     return CandidateProfile.from_dict(json.loads(profile_path.read_text(encoding="utf-8")))
 
 
